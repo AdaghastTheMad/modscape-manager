@@ -173,11 +173,17 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, underline
 }
 
 // ---------- Notice ----------
-export function Notice({ tone = "warn", title, children }: { tone?: "warn" | "error" | "ok"; title?: ReactNode; children?: ReactNode }) {
+/** With `onToggle`, the title becomes a ▾/▸ button that shows or hides the body (`collapsed`). */
+export function Notice({ tone = "warn", title, children, collapsed, onToggle }: {
+  tone?: "warn" | "error" | "ok"; title?: ReactNode; children?: ReactNode; collapsed?: boolean; onToggle?: () => void;
+}) {
   return (
-    <div className={cx("mc-notice", tone !== "warn" && `mc-notice--${tone}`)} role={tone === "error" ? "alert" : "status"}>
-      {title && <strong className="pixel" style={{ display: "block" }}>{title}</strong>}
-      {children}
+    <div className={cx("mc-notice", tone !== "warn" && `mc-notice--${tone}`, onToggle && collapsed && "mc-notice--collapsed")} role={tone === "error" ? "alert" : "status"}>
+      {title && (onToggle ? (
+        <button type="button" className="mc-notice__toggle pixel" onClick={onToggle} aria-expanded={!collapsed}
+          title={collapsed ? "Show details" : "Hide details"}>{collapsed ? "▸" : "▾"} {title}</button>
+      ) : <strong className="pixel" style={{ display: "block" }}>{title}</strong>)}
+      {!(onToggle && collapsed) && children}
     </div>
   );
 }

@@ -208,6 +208,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
   const [savePayloadName, setSavePayloadName] = useState("");
   const [updates, setUpdates] = useState<PayloadUpdate[]>([]);
 
+  const [updatesCollapsed, setUpdatesCollapsed] = useState(false);
   // Payloads this pack applied that have changed since.
   const appliedSig = pack ? JSON.stringify(pack.appliedPayloads) : "";
   useEffect(() => {
@@ -647,7 +648,8 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
           onDropPayload={(id) => setPayloadDialog({ id })} onDropHit={(h) => addHit(h)}
           onSaveAsPayload={() => { setSavePayloadName(`${pack.name} mods`); setSavePayloadKeys(Object.keys(pack.entries)); }}
           updates={updates.length > 0 && (
-            <Notice title={updates.length === 1 ? `Payload "${updates[0].name}" was updated` : `${updates.length} payloads were updated`}>
+            <Notice title={updates.length === 1 ? `Payload "${updates[0].name}" was updated` : `${updates.length} payloads were updated`}
+              collapsed={updatesCollapsed} onToggle={() => setUpdatesCollapsed((c) => !c)}>
               {updates.map((u) => (
                 <div key={u.payloadId} className="row" style={{ justifyContent: "space-between" }}>
                   <span>{u.name} <span className="muted">v{u.appliedVersion} → v{u.currentVersion}</span></span>

@@ -102,6 +102,9 @@
 .mc-notice { border-left: 4px solid var(--gold); background: #2a2410; padding: var(--space-2) var(--space-3); }
 .mc-notice--error { border-color: var(--redstone); background: #2a1414; }
 .mc-notice--ok { border-color: var(--emerald); background: #11261a; }
+.mc-notice__toggle { all: unset; display: block; cursor: pointer; font-weight: bold; }
+.mc-notice__toggle:focus-visible { outline: 2px solid var(--diamond); outline-offset: 2px; }
+.mc-notice--collapsed { padding-top: 4px; padding-bottom: 4px; }
 .mc-notice pre { white-space: pre-wrap; font-family: var(--font-body); margin: var(--space-2) 0 0; color: var(--text); }
 
 /* ---------- Modal ---------- */

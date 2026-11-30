@@ -4,14 +4,20 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 ## Current state
 
-- **Version:** 0.2.0. Public on GitHub, MIT.
-- **Done:** all 14 milestones of version 0.1, plus version 0.2 (M15–M19): pack search, resizable panes, interface zoom, payload groups and multi-payload import/export, the config cleaner, and installers for macOS, Windows and Linux.
-- **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has, by AdaghastTheMad). GitHub builds and checks both on Ubuntu. The Windows installer has only been tried by GitHub's test machine and the friend's PC.
+- **Version:** 0.2.1. Public on GitHub, MIT.
+- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), and M20 for 0.2.1: fixing and dismissing checks and suggestions in bulk, and a collapsible "payloads were updated" notice. Installers for macOS, Windows and Linux.
+- **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has, by AdaghastTheMad). The Windows installer has only been tried by GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Version 0.2.1 in progress:** M20 (fixing and dismissing checks and suggestions in bulk) is built and waiting for your review.
-- **Next step:** open a pack with several suggestions, tick one, Shift+click another a few rows down, and press **Dismiss selected**.
+- **Next step:** send the friend the v0.2.1 release link and the change list.
 
 ## Log
+
+### 2026-11-30 (release 0.2.1)
+- M20 approved by AdaghastTheMad.
+- The "payloads were updated" notice above the mod list can now be collapsed with ▾/▸ on its title, to save space until you review the changes. It stays collapsed while the pack is open.
+- Version 0.2.1 released on GitHub with installers for macOS, Windows and Linux.
+- Untested: the collapse button in the desktop app (tested in the browser only).
+- Next: AdaghastTheMad sends the friend the release link and the change list.
 
 ### 2026-11-30 (M20, for 0.2.1)
 - v0.2.0 published by AdaghastTheMad.
