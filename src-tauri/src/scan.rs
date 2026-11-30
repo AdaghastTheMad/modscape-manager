@@ -190,6 +190,23 @@ struct Found {
     /// mod ids a top-level jar declares itself (for duplicate detection): id → jars
     top: BTreeMap<String, BTreeSet<String>>,
     deps: Vec<Dep>,
+    /// mod id → display name, where the jar gives one.
+    names: BTreeMap<String, String>,
+    /// mod id → author names, where the jar gives them.
+    authors: BTreeMap<String, Vec<String>>,
+}
+
+/// "A, B and C" / ["A", {"name": "B"}] → ["A", "B", "C"].
+fn author_list(v: &serde_json::Value) -> Vec<String> {
+    match v {
+        serde_json::Value::String(s) => s.split([',', '&']).flat_map(|x| x.split(" and ")).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+        serde_json::Value::Array(a) => a.iter().flat_map(|x| match x {
+            serde_json::Value::Object(o) => o.get("name").map(author_list).unwrap_or_default(),
+            other => author_list(other),
+        }).collect(),
+        serde_json::Value::Object(o) => o.keys().cloned().collect(), // quilt: {"Name": "Role"}
+        _ => vec![],
+    }
 }
 
 fn zip_text<R: Read + std::io::Seek>(z: &mut zip::ZipArchive<R>, name: &str) -> Option<String> {
@@ -230,6 +247,12 @@ fn read_jar(bytes: &[u8], jar: &str, out: &mut Found, depth: u8, loader: Loader)
         let Ok(t) = text.parse::<toml::Table>() else { break };
         for m in t.get("mods").and_then(|m| m.as_array()).into_iter().flatten() {
             let Some(id) = m.get("modId").and_then(|x| x.as_str()) else { continue };
+            if let Some(n) = m.get("displayName").and_then(|x| x.as_str()) {
+                out.names.entry(id.to_string()).or_insert_with(|| n.to_string());
+            }
+            if let Some(a) = m.get("authors").and_then(|x| x.as_str()) {
+                out.authors.entry(id.to_string()).or_insert_with(|| author_list(&serde_json::Value::from(a)));
+            }
             let v = m.get("version").and_then(|x| x.as_str()).filter(|v| !v.contains("${")).map(String::from).or_else(|| manifest_version.clone());
             declare(out, id, v);
         }
@@ -268,6 +291,12 @@ fn read_jar(bytes: &[u8], jar: &str, out: &mut Found, depth: u8, loader: Loader)
             let v = j.get("version").and_then(|x| x.as_str()).map(String::from);
             if let Some(id) = j.get("id").and_then(|x| x.as_str()) {
                 declare(out, id, v.clone());
+                if let Some(n) = j.get("name").and_then(|x| x.as_str()) {
+                    out.names.entry(id.to_string()).or_insert_with(|| n.to_string());
+                }
+                if let Some(a) = j.get("authors") {
+                    out.authors.entry(id.to_string()).or_insert_with(|| author_list(a));
+                }
                 for p in j.get("provides").and_then(|p| p.as_array()).into_iter().flatten().filter_map(|p| p.as_str()) {
                     declare(out, p, v.clone());
                 }
@@ -284,6 +313,12 @@ fn read_jar(bytes: &[u8], jar: &str, out: &mut Found, depth: u8, loader: Loader)
             let v = ql.get("version").and_then(|x| x.as_str()).map(String::from);
             if let Some(id) = ql.get("id").and_then(|x| x.as_str()) {
                 declare(out, id, v.clone());
+                if let Some(n) = ql["metadata"].get("name").and_then(|x| x.as_str()) {
+                    out.names.entry(id.to_string()).or_insert_with(|| n.to_string());
+                }
+                if let Some(a) = ql["metadata"].get("contributors") {
+                    out.authors.entry(id.to_string()).or_insert_with(|| author_list(a));
+                }
                 for p in ql.get("provides").and_then(|p| p.as_array()).into_iter().flatten() {
                     if let Some(pid) = p.as_str().or_else(|| p.get("id").and_then(|x| x.as_str())) {
                         declare(out, pid, v.clone());
@@ -502,6 +537,34 @@ pub fn analyse(pack: &Pack, jars: &[(String, Vec<u8>)], index: &JarIndex) -> Sca
     }
     issues.sort_by(|a, b| a.severity.cmp(&b.severity).then(a.message.cmp(&b.message)));
     ScanReport { jars: jars.len(), mod_ids: f.provided.len(), issues, notes: vec![], skipped: vec![] }
+}
+
+// ---------------------------------------------------------------- mod ids in jars
+/// A mod (or bundled library) some jar provides.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JarMod {
+    pub id: String,
+    pub name: Option<String>,
+    /// The top-level jar file it's in.
+    pub jar: String,
+    /// Bundled inside another jar.
+    pub nested: bool,
+    /// Its authors, as the jar lists them.
+    pub authors: Vec<String>,
+}
+
+/// Every mod id the jars provide, bundled libraries included (any loader's metadata).
+pub fn mods_in(jars: &[(String, Vec<u8>)]) -> Vec<JarMod> {
+    let mut f = Found::default();
+    for (name, bytes) in jars {
+        // NeoForge reading covers neoforge.mods.toml, mods.toml, fabric.mod.json and quilt.mod.json.
+        read_jar(bytes, name, &mut f, 0, Loader::Neoforge);
+    }
+    f.provided
+        .into_iter()
+        .map(|(id, (_, jar, nested))| JarMod { name: f.names.get(&id).cloned(), authors: f.authors.get(&id).cloned().unwrap_or_default(), id, jar, nested })
+        .collect()
 }
 
 // ---------------------------------------------------------------- sources of jars

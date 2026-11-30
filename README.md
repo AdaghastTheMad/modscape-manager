@@ -184,12 +184,22 @@ Your own reusable `config/`, `kubejs/` and similar folders. They're plain folder
 | 5 | **Open externally** | Anything bigger or binary opens in your own editor. |
 | 6 | **Close** | Back to the list. The open template is remembered while the app runs. |
 
+### Cleaning up old configs
+
+**Clean up configs…** (at the top of the template list, or in a template) finds files and folders in `config/` that none of the installed mods use, such as the ones a removed mod leaves behind. Pick a Prism instance: the app reads its mod jars (bundled libraries too) for each mod's id, name and authors, and looks for each config's name inside them. It can clean that instance's own `config/` folder, or a template's, checked against the instance's mods.
+
+- **Not used by any installed mod:** ticked, ready to remove.
+- **Not sure:** resembles an installed mod, but not clearly. Not ticked; tick the ones you know are left over.
+- **Used by installed mods:** listed with the mod each belongs to, never offered for removal. Files the mod loader writes itself are always kept.
+
+Nothing is deleted. Removed entries are moved to `config/.modscape-trash/<date>/` inside the instance (or to the app's template trash, for a template), so you can move any of them back. The folder's name starts with a dot, so file managers hide it until you show hidden files. Close the game before cleaning; a running game writes its configs back.
+
 ## Settings
 
 <img src="docs/images/settings.png" alt="Settings with the danger zone open">
 
 - **CurseForge key:** paste it once; it's saved in the system keychain. A connection test shows a live search.
-- **Interface:** keep list grouping and graph regions in sync; an optional button click sound (and one for picking list items); the tiled backdrop.
+- **Interface:** interface size (50% to 200%); keep list grouping and graph regions in sync; an optional button click sound (and one for picking list items); the tiled backdrop.
 - **Cache:** API answers are kept for 24 hours (icons for 30 days). Clear it any time.
 - **Danger zone (1):** reset parts of the app to a fresh install's state: packs, payloads (back to the starters), templates, remembered site links, cache, the CurseForge key, interface settings. Or **Factory reset** everything (type `RESET` to confirm). Export anything you want to keep first.
 

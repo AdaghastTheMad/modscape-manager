@@ -7,11 +7,18 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Version:** 0.1.0. Public on GitHub, MIT.
 - **Done:** all 14 milestones in CLAUDE.md, from the skeleton through Live Scan. Tested on macOS and built successfully as a .deb on Linux.
 - **Windows:** an installer exists now (`Modscape Manager_0.1.0_x64-setup.exe`), built by GitHub on a Windows machine with all tests passing. It lives on the `windows` branch, not `master` yet. Not tried on a real Windows PC yet; a friend is about to test it.
-- **Not Done yet:** the .AppImage hasn't been tested on Linux. The Windows build hasn't been run by a person yet. The app can't search the mods inside a pack. New request from private reviews: an "orphan config cleaner" that compares a pack's config folder with its installed mod jars and clears out config files and folders that don't belong to any installed mod.
-- **Version 0.2 in progress:** M15 (tooltips + pack search) is done. M16 (resizable panes + interface zoom) is done. M17 (payload groups, list ⇄ choice, exporting and importing several payloads) is built and waiting for your review. M18–M19 are planned (see CLAUDE.md, Milestones).
-- **Next Step:** open the app from source (`scripts/dev.sh`), go to Payloads, press **+ With…** on a fallback and add a second mod, then press **Export…** at the top of the list and tick two payloads.
+- **Not Done yet:** the .AppImage hasn't been tested on Linux. The Windows build hasn't been run by a person yet. The app can't search the mods inside a pack.
+- **Version 0.2 in progress:** M15 (tooltips + pack search) is done. M16 (resizable panes + interface zoom) is done. M17 (payload groups, list ⇄ choice, exporting and importing several payloads) is done. M18 (the orphan config cleaner) is built and waiting for your review. M19 (the 0.2.0 release) is planned (see CLAUDE.md, Milestones).
+- **Next Step:** make a copy of a Prism instance, remove two mods from the copy's `mods` folder, then open Templates → **Clean up configs…** and pick that copy.
 
 ## Log
+
+### 2026-11-30 (M18)
+- M17 approved by AdaghastTheMad.
+- New: **Clean up configs…** on the Templates screen (and inside a template). Pick a Prism instance: the app reads its mod jars and lists the files and folders in `config/` that no installed mod uses. Ones that are clearly unused are ticked, unclear ones are listed but not ticked, and the loader's own files are never offered. It can also clean a template's config folder, checked against an instance's mods.
+- Nothing is deleted: removed entries go to `config/.modscape-trash/<date>/`, named by your computer's clock. The confirmation and an ⓘ tooltip explain where that is, with your wording about showing hidden files, plus the shortcut for your system.
+- Tested on a copy of the test instance (137 configs, 150 mods): with nothing removed, every config is matched to a mod; with six mods removed, exactly their configs come up (also those of two libraries bundled inside Create). 6 new Rust tests. The folder picker only exists in the desktop app, so the browser test stood a test folder in for it.
+- Next: AdaghastTheMad reviews M18; then M19 (the 0.2.0 release).
 
 ### 2026-11-30 (M17)
 - M16 approved by AdaghastTheMad (the graph can sit off-centre after resizing a pane; the Fit button puts it back).
@@ -26,7 +33,7 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 ### 2026-11-30 (M16)
 - M15 approved by AdaghastTheMad.
-- Panes can be resized: drag the gap between two panes and only those two change, like Finder's columns. It also works with the arrow keys on a focused gap; double-click a gap to reset it. Widths are remembered, separately for list and graph view, and on the Payloads and Templates screens too. The graph redraws to fit while you drag.
+- Panes can be resized: drag the gap between two panes and only those two change. It also works with the arrow keys on a focused gap; double-click a gap to reset it. Widths are remembered, separately for list and graph view, and on the Payloads and Templates screens too. The graph redraws to fit while you drag.
 - The whole interface zooms from 50% to 200% with ⌘/Ctrl + = / − / 0, or in Settings → Interface, and the size is remembered. Text-only size is left for a later version, as decided.
 - The workspace now fits the smallest window (960 px) without scrolling sideways.
 - Tested in the browser against the real core with the 150-mod pack. In the desktop app the zoom uses the window's own zoom, which the browser test can't exercise, so that part is untested until you try it in the app.

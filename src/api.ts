@@ -120,6 +120,15 @@ export interface Template {
   files: TemplateFile[]; folders: string[]; bytes: number; folder: string;
 }
 export interface FileText { path: string; size: number; text: string | null }
+/** Config cleaner: one entry of a config folder, judged against the installed mods. */
+export interface CleanEntry { name: string; isDir: boolean; size: number; files: number; verdict: "matched" | "unsure" | "orphan"; owner?: string | null; reason: string }
+export interface CleanView {
+  entries: CleanEntry[]; jars: number; modIds: number; notes: string[];
+  /** The instance folder, to pass back; the shown* fields are for display (home as ~). */
+  instance: string; shownInstance: string; shownConfig: string; shownTrash: string;
+  /** Name of the template being cleaned, if it's a template's config folder. */
+  template: string | null;
+}
 export interface SourceEntry { name: string; isDir: boolean; files: number; bytes: number; suggested: boolean }
 export interface SourceScan { kind: "folder" | "instance" | "mrpack" | "curseforge"; path: string; suggestedName: string; entries: SourceEntry[]; notes: string[] }
 export interface MergedFile { path: string; from: string[]; size: number }
@@ -245,6 +254,16 @@ export const api = {
   scanCacheStats: () => call<[number, number]>("scan_cache_stats"),
   clearScanCache: () => call<void>("clear_scan_cache"),
   listTemplates: () => call<Template[]>("list_templates"),
+  /** Asks for a Prism instance, then judges the config folder (the instance's, or template `template`'s). Read-only. */
+  configCleanPick: (template: string | null) => call<CleanView | null>("config_clean_pick", { template }),
+  configCleanPlan: (instance: string, template: string | null) => call<CleanView>("config_clean_plan", { instance, template }),
+  /** Moves the named config entries into the trash folder. */
+  configCleanTrash: (instance: string, template: string | null, names: string[]) => {
+    // The batch's folder is named in your local time: 2026-11-30_13-20-18.
+    const d = new Date(), p = (n: number) => String(n).padStart(2, "0");
+    const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+    return call<{ moved: string[]; shownTo: string }>("config_clean_trash", { instance, template, names, stamp });
+  },
   createTemplate: (name: string) => call<Template>("create_template", { name }),
   setTemplateMeta: (id: string, name: string, description: string) => call<Template>("set_template_meta", { id, name, description }),
   duplicateTemplate: (id: string) => call<Template>("duplicate_template", { id }),

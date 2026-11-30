@@ -1,6 +1,7 @@
 //! Modscape Manager core. Every network call, all storage and all secrets live
 //! here; the webview only talks to these typed commands.
 
+pub mod configclean;
 pub mod error;
 pub mod export;
 pub mod fetch;
@@ -514,6 +515,105 @@ async fn import_payload(app: tauri::AppHandle, state: St<'_>) -> AppResult<Optio
     let path = fp.into_path().map_err(|e| AppError::Invalid(e.to_string()))?;
     let text = std::fs::read_to_string(&path).map_err(|e| AppError::Storage(format!("Couldn't read the file: {e}")))?;
     import_payload_text(&state, &text).map(Some)
+}
+
+// ---------------- orphan config cleaner ----------------
+/// A path for display: under your home folder as `~/…` (no account name).
+pub fn shown_path(p: &std::path::Path) -> String {
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    home.and_then(|h| p.strip_prefix(h).ok().map(|r| format!("~{}{}", std::path::MAIN_SEPARATOR, r.display()))).unwrap_or_else(|| p.display().to_string())
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanView {
+    #[serde(flatten)]
+    plan: configclean::CleanPlan,
+    /// The instance folder (pass it back to clean); `shownInstance` is for display.
+    instance: String,
+    shown_instance: String,
+    /// The config folder being cleaned, for display.
+    shown_config: String,
+    /// Cleaning a template's config folder instead of the instance's.
+    template: Option<String>,
+    /// Where removed entries will go, for display (before the date folder).
+    shown_trash: String,
+}
+
+fn clean_dirs(st: &AppState, instance: &std::path::Path, template: Option<&str>) -> AppResult<(std::path::PathBuf, std::path::PathBuf, std::path::PathBuf)> {
+    let game = configclean::game_dir(instance).ok_or_else(|| AppError::Invalid("No mods folder there. Pick a Prism instance folder.".into()))?;
+    let config = match template {
+        Some(id) => st.templates.files_dir(id)?.join("config"),
+        None => game.join("config"),
+    };
+    if !config.is_dir() {
+        return Err(AppError::Invalid(match template {
+            Some(_) => "That template has no config folder.".into(),
+            None => "That instance has no config folder yet (it's made the first time the game starts).".into(),
+        }));
+    }
+    let trash = match template {
+        Some(id) => st.templates.trash_dir().join(format!("{id}-configs")),
+        None => config.join(configclean::TRASH_DIR),
+    };
+    Ok((game, config, trash))
+}
+
+/// Reads the instance's mod jars (nothing is changed) and judges every entry
+/// of the config folder (the instance's, or a template's).
+pub fn config_clean_plan_impl(st: &AppState, instance: &std::path::Path, template: Option<&str>) -> AppResult<CleanView> {
+    let (game, config, trash) = clean_dirs(st, instance, template)?;
+    let jars = scan::read_folder(&game.join("mods"))?;
+    let mods = scan::mods_in(&jars);
+    let mut plan = configclean::plan(&config, &mods, &jars)?;
+    if jars.is_empty() {
+        plan.notes.push("That instance's mods folder has no jars.".into());
+    }
+    Ok(CleanView {
+        plan,
+        instance: instance.display().to_string(),
+        shown_instance: shown_path(instance),
+        shown_config: shown_path(&config),
+        template: template.map(|t| st.templates.scan(t, &store::now_iso()).map(|v| v.name).unwrap_or_else(|_| t.to_string())),
+        shown_trash: shown_path(&trash),
+    })
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanDone {
+    moved: Vec<String>,
+    /// The dated folder they're in, for display.
+    shown_to: String,
+}
+
+/// `stamp` is the folder name for this batch, in your local time ("2026-11-30_13-20-18", from the UI); UTC otherwise.
+pub fn config_clean_trash_impl(st: &AppState, instance: &std::path::Path, template: Option<&str>, names: &[String], stamp: Option<&str>) -> AppResult<CleanDone> {
+    let (_, config, trash) = clean_dirs(st, instance, template)?;
+    let stamp = stamp.filter(|s| !s.is_empty() && s.len() <= 32 && s.chars().all(|c| c.is_ascii_digit() || c == '-' || c == '_')).map(String::from).unwrap_or_else(|| configclean::stamp(&store::now_iso()));
+    let dest = trash.join(stamp);
+    let r = configclean::move_to_trash(&config, names, &dest)?;
+    if let Some(t) = template {
+        st.templates.scan(t, &store::now_iso())?; // re-hash: the template's version goes up
+    }
+    Ok(CleanDone { moved: r.moved, shown_to: shown_path(&dest) })
+}
+
+#[tauri::command]
+async fn config_clean_pick(app: tauri::AppHandle, state: St<'_>, template: Option<String>) -> AppResult<Option<CleanView>> {
+    let Some(fp) = app.dialog().file().set_title("Choose the Prism instance whose mods to check against").blocking_pick_folder() else { return Ok(None) };
+    let dir = fp.into_path().map_err(|e| AppError::Invalid(e.to_string()))?;
+    config_clean_plan_impl(&state, &dir, template.as_deref()).map(Some)
+}
+
+#[tauri::command]
+async fn config_clean_plan(state: St<'_>, instance: String, template: Option<String>) -> AppResult<CleanView> {
+    config_clean_plan_impl(&state, std::path::Path::new(&instance), template.as_deref())
+}
+
+#[tauri::command]
+async fn config_clean_trash(state: St<'_>, instance: String, template: Option<String>, names: Vec<String>, stamp: Option<String>) -> AppResult<CleanDone> {
+    config_clean_trash_impl(&state, std::path::Path::new(&instance), template.as_deref(), &names, stamp.as_deref())
 }
 
 // ---------------- several payloads at once ----------------
@@ -1262,6 +1362,9 @@ pub fn run() {
             import_prism_instance,
             export_payloads,
             import_payloads,
+            config_clean_pick,
+            config_clean_plan,
+            config_clean_trash,
             plan_add,
             plan_removal,
             entry_versions,

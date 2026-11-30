@@ -208,7 +208,10 @@ fn walk(dir: &Path) -> AppResult<Vec<(String, PathBuf, u64)>> {
                 continue;
             }
             if ft.is_dir() {
-                stack.push(p);
+                // The config cleaner's trash inside an instance never comes along.
+                if ent.file_name() != crate::configclean::TRASH_DIR {
+                    stack.push(p);
+                }
             } else if ft.is_file() {
                 let rel = p.strip_prefix(dir).unwrap().components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/");
                 if rel == ".DS_Store" || rel.ends_with("/.DS_Store") {
@@ -232,6 +235,10 @@ impl Library {
             return Err(AppError::Invalid("Bad template id.".into()));
         }
         Ok(self.root.join(id))
+    }
+    /// Where deleted templates (and configs the cleaner removes from templates) go.
+    pub fn trash_dir(&self) -> PathBuf {
+        self.root.join(".trash")
     }
     pub fn files_dir(&self, id: &str) -> AppResult<PathBuf> {
         Ok(self.dir(id)?.join("files"))

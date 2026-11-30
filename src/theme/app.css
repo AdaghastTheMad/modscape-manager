@@ -222,3 +222,8 @@ body.split-dragging .split-handle::after { background: var(--tooltip-purple); }
 .chip--x { padding: 0 4px; }
 .export-pick { max-height: 360px; overflow: auto; }
 .export-pick .entry { cursor: default; }
+
+/* Config cleaner (M18) */
+.clean-list { max-height: 260px; overflow: auto; }
+.clean-row { cursor: default; }
+.clean-row .mc-check { align-items: flex-start; }

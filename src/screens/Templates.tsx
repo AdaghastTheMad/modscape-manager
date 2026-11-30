@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ConfigCleanerDialog } from "./ConfigCleaner";
 import { Split } from "../components/Split";
 import { api, type AppError, type SourceScan, type Template, type TemplateFile } from "../api";
 import { CodeEditor } from "../components/CodeEditor";
@@ -160,6 +161,7 @@ function TemplateEditor({ t, uses, onChanged, onDeleted }: { t: Template; uses: 
   const [newPath, setNewPath] = useState<string | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const [filter, setFilter] = useState("");
   const { guard, prompt } = useUnsavedGuard();
   useEffect(() => { setName(t.name); setDesc(t.description); setSel(null); setNewPath(null); setError(null); setFilter(""); }, [t.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -246,8 +248,13 @@ function TemplateEditor({ t, uses, onChanged, onDeleted }: { t: Template; uses: 
       </Split>
       <div className="row">
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete template</Button>
+        {t.files.some((f) => f.path.startsWith("config/")) && (
+          <Button onClick={() => guard(() => setCleaning(true))} title="Find configs in this template that none of an instance's mods use">Clean up configs…</Button>
+        )}
         <Button onClick={() => guard(async () => { try { onChanged(await api.duplicateTemplate(t.id)); } catch (e) { setError(e as AppError); } })}>Duplicate</Button>
       </div>
+      {cleaning && <ConfigCleanerDialog templateId={t.id} onClose={() => setCleaning(false)}
+        onChanged={async () => { const l = await api.listTemplates(); const n = l.find((x) => x.id === t.id); if (n) onChanged(n); }} />}
       {confirmDelete && (
         <Modal title="Delete template?" width={460} onClose={() => setConfirmDelete(false)}>
           <div className="stack-lg">
@@ -275,6 +282,7 @@ export function Templates() {
   const setSel = (id: string | null) => { openTemplate = id; setSelState(id); };
   const [error, setError] = useState<AppError | null>(null);
   const [importing, setImporting] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const [creating, setCreating] = useState<string | null>(null);
   const { guard, prompt } = useUnsavedGuard();
   const refresh = async (select?: string) => {
@@ -293,6 +301,7 @@ export function Templates() {
     <Split id="templates" className="payloads-screen" defaults={[0.6, 1.6]} mins={[240, 420]} labels={["the template list", "the template"]}>
       <Panel title="Override templates" className="pane" actions={<>
         <Button size="small" onClick={() => guard(() => setImporting(true))}>Import…</Button>
+        <Button size="small" onClick={() => guard(() => setCleaning(true))} title="Find configs no installed mod uses, in a Prism instance or a template">Clean up configs…</Button>
         <Button size="small" variant="primary" onClick={() => guard(() => setCreating("New template"))}>New</Button>
       </>}>
         <div className="pane__body stack">
@@ -328,6 +337,7 @@ export function Templates() {
       </Panel>
     </Split>
       {importing && <ImportTemplateDialog onClose={() => setImporting(false)} onDone={(t) => refresh(t.id)} />}
+      {cleaning && <ConfigCleanerDialog onClose={() => setCleaning(false)} onChanged={() => refresh(sel ?? undefined)} />}
       {prompt}
     </>
   );
