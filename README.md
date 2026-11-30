@@ -188,9 +188,14 @@ Your own reusable `config/`, `kubejs/` and similar folders. They're plain folder
 
 **Clean up configs…** (at the top of the template list, or in a template) finds files and folders in `config/` that none of the installed mods use, such as the ones a removed mod leaves behind. Pick a Prism instance: the app reads its mod jars (bundled libraries too) for each mod's id, name and authors, and looks for each config's name inside them. It can clean that instance's own `config/` folder, or a template's, checked against the instance's mods.
 
-- **Not used by any installed mod:** ticked, ready to remove.
-- **Not sure:** resembles an installed mod, but not clearly. Not ticked; tick the ones you know are left over.
-- **Used by installed mods:** listed with the mod each belongs to, never offered for removal. Files the mod loader writes itself are always kept.
+<img src="docs/images/cleaner.png" alt="Clean up configs listing ten configs that no installed mod uses">
+
+| # | | |
+|:-:|---|---|
+| 1 | **Summary** | How many entries look unused, which `config/` folder was checked, and how many mods and jars it was checked against. |
+| 2 | **Not used by any installed mod** | Ticked, ready to remove. Below it, **Not sure** lists entries that resemble an installed mod, but not clearly; they're not ticked, so tick the ones you know are left over. **Used by installed mods** lists the rest with the mod each belongs to; they're never offered for removal, and files the mod loader writes itself are always kept. |
+| 3 | **ⓘ** | Where removed files go, and how to show hidden folders on your system. |
+| 4 | **Remove** | Asks once more, then moves the ticked entries to the trash folder. For a template you can instead save the result as a new template and leave the original as it is. |
 
 Nothing is deleted. Removed entries are moved to `config/.modscape-trash/<date>/` inside the instance (or to the app's template trash, for a template), so you can move any of them back. The folder's name starts with a dot, so file managers hide it until you show hidden files. Close the game before cleaning; a running game writes its configs back.
 

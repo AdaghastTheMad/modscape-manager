@@ -266,6 +266,11 @@ impl Library {
         let files = walk(&dir)?;
         let mut hashes = BTreeMap::new();
         let mut stamps = BTreeMap::new();
+        // Some file systems tick their modified times coarsely (Linux: a few ms), so an
+        // edit just after a scan can keep the same size and time. Only times that were
+        // already a few seconds old when recorded are trusted; newer files are hashed again.
+        let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+        const SETTLED_NS: u128 = 3_000_000_000;
         for (rel, p, size) in &files {
             let modified = std::fs::metadata(p).ok().and_then(|md| md.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
             let stamp = format!("{size}:{modified}");
@@ -274,7 +279,9 @@ impl Library {
                 _ => sha1_file(p)?,
             };
             hashes.insert(rel.clone(), h);
-            stamps.insert(rel.clone(), stamp);
+            if modified != 0 && clock.saturating_sub(modified) >= SETTLED_NS {
+                stamps.insert(rel.clone(), stamp);
+            }
         }
         if hashes != m.files {
             m.files = hashes;

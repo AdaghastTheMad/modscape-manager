@@ -280,6 +280,26 @@ const SCENES = {
     $.mark(1, $.find('.mc-modal .mc-notice'));
     $.mark(2, $.find('.mc-modal .issue-list .issue'));
     $.mark(3, $.find('.mc-modal .issue-list .issue button.mc-btn, .mc-modal .issue-list .mc-btn'), { right: true });`,
+  cleaner: `
+    $.click('.mc-modal button', 'Close'); await $.sleep(300);
+    $.click('[role=tab]', 'Templates'); await $.sleep(1500);
+    $.try(() => $.click('button', '✕ Close')); await $.sleep(600);
+    $.click('button', 'Clean up configs'); await $.sleep(800);
+    // The browser has no folder dialog: point "choose an instance" at the trimmed test instance in test-env/.
+    const real = window.__TAURI_INTERNALS__.invoke;
+    window.__TAURI_INTERNALS__.invoke = (cmd, args) => cmd === 'config_clean_pick' ? real('dev_config_clean_plan', { ...args, path: 'clean-test/Leftovers' }) : real(cmd, args);
+    $.click('.mc-modal button', 'Choose a Prism instance'); await $.sleep(6000);
+    window.__TAURI_INTERNALS__.invoke = real;
+    // Don't show this machine's folders in a public screenshot.
+    const inst = "~/Library/Application Support/PrismLauncher/instances/Tinker's Workshop";
+    for (const c of document.querySelectorAll('.mc-modal .mc-notice code')) {
+      if (c.textContent.endsWith('/config')) c.textContent = inst + '/minecraft/config';
+      else c.textContent = inst;
+    }
+    $.mark(1, $.find('.mc-modal .mc-notice'));
+    $.mark(2, $.find('.mc-modal .clean-list'));
+    $.mark(3, $.find('.mc-modal .sev-badge'));
+    $.mark(4, $.find('.mc-modal button', 'Remove'), { right: true });`,
 };
 
 // Crops for scenes that are mostly empty space.
