@@ -6,7 +6,7 @@ Owner: **AdaghastTheMad**. In all project content (README, credits, metadata, ch
 
 ## What it is
 
-A standalone **Tauri 2 desktop app** (Linux Mint + macOS; Windows in the `windows` fork, see below) for planning Minecraft modpacks as **metadata only**. Pick mods, see their dependency graph, export a pack file a launcher installs. **The app never downloads a mod jar.**
+A standalone **Tauri 2 desktop app** (Linux Mint + macOS + Windows; Windows built by GitHub Actions, see below) for planning Minecraft modpacks as **metadata only**. Pick mods, see their dependency graph, export a pack file a launcher installs. **The app never downloads a mod jar.**
 
 - Minecraft **1.21.1** and **26.1.2** first-class; any version Modrinth/CurseForge lists is selectable (open version picker).
 - Loaders: NeoForge, Fabric, Forge, Quilt — one per pack.
@@ -83,6 +83,14 @@ Stop after each milestone and wait for AdaghastTheMad's review before starting t
 12. **Installers** — `scripts/build.sh` → `.deb`, `.AppImage`, `.dmg`.
 13. **Server variant** (nice-to-have). Includes a "for a hosted server" export that leaves client-only mods out.
 14. **Live Scan** (extra stretch goal, owner idea Nov 24). Opt-in: fetch a pack's jars (or point at a Prism instance that's been imported but not run, read-only) into a local scan folder, read each jar's own metadata (mods.toml / neoforge.mods.toml / fabric.mod.json / quilt.mod.json, jar-in-jar libraries), and flag missing requirements and version-ranged incompatibilities the sites don't list, with fixes. No Minecraft install needed. Built in M14 (see Implementation notes); `scripts/check-jar-metadata.py` was the prototype.
+
+
+**Version 0.2** (from beta-tester feedback, owner approved Nov 30; stop for review after each):
+15. **Tooltips + pack search** — tooltips float above everything and stay inside the window (flip/clamp); a filter box for the pack's own mods (name, tag, note, category), ⌘F / Ctrl+F (Shift+/ is `?`, the shortcut sheet; `/` is the add-mods search), dims non-matches in the graph.
+16. **Resizable panes + UI zoom** — drag handles between panes (grow one, shrink only its neighbour, like Finder columns; min widths, keyboard arrows, double-click resets, remembered), also the Payloads/Templates splits; whole-UI zoom ⌘/Ctrl +/−/0 (50–200 %, remembered, also in Settings). **Text-only scaling is deferred** to a later version (owner: avoid chasing layout bugs now).
+17. **Payload fallback groups + list ⇄ choice** — a fallback step may be a group of mods (counts only if every member has a build); "Make this a choice" / "Make it a fallback list"; backwards-compatible optional field; starters.py + docs/PAYLOADS.md updated. Plus **mass-select import/export of payloads** (owner, for sharing nested bundles).
+18. **Orphan config cleaner** — pick a Prism instance or template; mod ids from the jars (incl. nested) vs `config/`; match on id, name, jar name; loader files never flagged; unclear → "unsure"; only clear orphans pre-ticked; confirmed removals are **moved** to `config/.modscape-trash/<date>/`, with a tooltip: "Removed files are moved to `config/.modscape-trash/<date>/` for easy recovery. If you can't see it, be sure you have your OS's version of \"Show Hidden Files\" enabled!" (owner wording). First feature that writes into an instance (owner approved; overrides the v1 "editing configs" non-goal). Test only in `test-env/`.
+19. **Release 0.2.0** — Windows CI, Linux AppImage check, README + screenshots, installers for all three.
 
 **Status:** M1–M7 done (committed). M8 (payloads) done (committed). M9 (override templates) done (committed). M10 (polish) done (committed). M11 (other content types) done (committed; owner imported it in Prism). M1–M12 done: the base version is complete (owner, Nov 24). M13 (server variant) done (committed). M14 (Live Scan) done (owner tested). All milestones complete. Linux build: `scripts/linux-build.sh` / docs/LINUX.md (not yet run on Linux). Linux Mint check still pending.
 
@@ -193,7 +201,7 @@ A weekly check-in reads `PROGRESS.md`, so the owner never has to look back over 
 - Never enter the owner's CurseForge key or any credential on their behalf; the owner pastes it into the settings screen.
 
 ## Decisions log
-- Nov 28, 2026: **Windows fork** (owner, off-schedule, for a friend on Windows). Lives on the `windows` branch of the main repo (owner chose a branch over a separate repo; GitHub cannot fork your own repo). Changes kept small and additive so it can merge back: keyring `windows-native` (Credential Manager), Windows keychain help text, `USERPROFILE` for home-relative paths, `icons/icon.ico`, `nsis` bundle target (`installMode: currentUser`, WebView2 bootstrapper). Built only by `.github/workflows/windows.yml` on `windows-latest` (typecheck + cargo test + `tauri build --bundles nsis`); no local cross-compile toolchain (would need system installs). Unsigned: SmartScreen → More info → Run anyway. Guide: docs/WINDOWS.md. Not yet tried on a real Windows PC.
+- Nov 28, 2026: **Windows fork** (owner, off-schedule, for a friend on Windows). Built on the `windows` branch (owner: "fork" of their own repo means a branch), merged into master Nov 30. Changes kept small and additive so it can merge back: keyring `windows-native` (Credential Manager), Windows keychain help text, `USERPROFILE` for home-relative paths, `icons/icon.ico`, `nsis` bundle target (`installMode: currentUser`, WebView2 bootstrapper). Built only by `.github/workflows/windows.yml` on `windows-latest` (typecheck + cargo test + `tauri build --bundles nsis`); no local cross-compile toolchain (would need system installs). Unsigned: SmartScreen → More info → Run anyway. Guide: docs/WINDOWS.md. Not yet tried on a real Windows PC.
 - Nov 24, 2026 (release): **renamed Modpack Planner → Modscape Manager** (owner). New identifier `io.github.adaghastthemad.modscapemanager` (fresh data folder), keychain service `modscape-manager`, User-Agent `modscape-manager/<version>`, file formats `modscape-manager-project` / `-payload` (the old `modpack-planner-*` formats still open). The design doc keeps its original title. Repo: `github.com/AdaghastTheMad/modscape-manager`, public, MIT.
 - Nov 23, 2026: all items in the design doc's "Decided" list.
 - Nov 24, 2026 (M6 review): env rule fixed (never optional); side notes removed from checks; keepable dropped dependencies in Duplicate to version; Live Scan added as M14. Cross-check of linked mods' deps against their other-site copy: approved as a per-pack toggle, **off by default** (saves CurseForge API calls).
