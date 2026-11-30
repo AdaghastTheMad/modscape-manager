@@ -103,7 +103,7 @@ Three panes: **Browse** on the left, **the pack** in the middle (as a list, a gr
 
 | # | | |
 |:-:|---|---|
-| 1 | **Attached templates** | In priority order: when two templates have the same file, **the one higher in the list wins** (like resource packs in Minecraft). ↑↓ reorder. |
+| 1 | **Attached templates** | In priority order: when two templates have the same file, **the one higher in the list wins**, and the ones below fill in whatever it doesn't have. ↑↓ reorder. |
 | 2 | **Attach** | Pick a template from your library. |
 | 3 | **In overrides/** | What the export will carry, and which files clash (who overrides whom). |
 | 4 | **Configs by mod** | Config files are matched to the pack's mods by path (`config/jei/…` → JEI). Configs for mods that aren't in the pack are flagged, never deleted. When a template changes, a *changed v2 → v4 · Review* notice lists what was added, changed and removed. |
@@ -162,11 +162,11 @@ Payloads are reusable bundles you drop into any pack. They store *projects*, not
 
 | # | | |
 |:-:|---|---|
-| 1 | **Library** | Your payloads and the starters. *Restore starter payloads* brings back any you deleted. **Import…** reads a payload JSON someone shared. |
+| 1 | **Library** | Your payloads and the starters. *Restore starter payloads* brings back any you deleted. **Import…** reads payload files someone shared (pick several at once). **Export…** lets you tick any number of payloads and saves them into one file; the payloads they include are ticked with them, so the file works on its own. |
 | 2 | **New** | Start an empty payload (or save one from a pack with **Save as payload…**, which leaves dependencies out). |
-| 3 | **A slot** | One mod, with ↑↓ to reorder. |
-| 4 | **Candidates** | Fallbacks in order: the first that fits the pack and has a build wins. Each can be limited to loaders (e.g. C2ME's Fabric and NeoForge projects) and to Minecraft versions (`26.*` matches a prefix), and **Pin…** can fix it to one exact file, even one built for another loader when a mod needs exactly that (Roxy runs Voxy's 1.21.11 Fabric file on NeoForge 1.21.1). Resource packs, shaders and datapacks work as candidates too. |
-| 5 | **+ Choice** | A *one of* item (e.g. JEI or EMI or REI), with mods common to every option. Payloads can also include other payloads. |
+| 3 | **A slot** | One mod, with ↑↓ to reorder. **Make it a choice** turns it into the first option of a *one of* item, so you can add alternatives. |
+| 4 | **Candidates** | Fallbacks in order: the first that fits the pack and has a build wins. **+ With…** makes a step of several mods that go in together (e.g. *Mod A*, or else *Mod B + Mod C*); such a step only counts when every mod in it has a build, otherwise the next fallback is tried. Each can be limited to loaders (e.g. C2ME's Fabric and NeoForge projects) and to Minecraft versions (`26.*` matches a prefix), and **Pin…** can fix it to one exact file, even one built for another loader when a mod needs exactly that (Roxy runs Voxy's 1.21.11 Fabric file on NeoForge 1.21.1). Resource packs, shaders and datapacks work as candidates too. |
+| 5 | **+ Choice** | A *one of* item (e.g. JEI or EMI or REI), with mods common to every option. Once only one option is left, **Make it a fallback list** (or **Make it separate mods**) turns it back into plain mods. Payloads can also include other payloads. |
 | 6 | **Save** | Payloads change only when you save (leaving with unsaved edits asks first). Content changes bump the version, and packs that used it get an *updated → Review* notice. |
 
 ## Override templates

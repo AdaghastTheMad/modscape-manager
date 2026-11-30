@@ -28,7 +28,9 @@ use std::collections::{HashMap, HashSet};
 pub const PAYLOAD_FORMAT: &str = "modscape-manager-payload";
 /// Payloads exported before the rename still import.
 pub const LEGACY_PAYLOAD_FORMAT: &str = "modpack-planner-payload";
-pub const PAYLOAD_SCHEMA: u32 = 1;
+/// 2: fallback groups (`Candidate.with`). Files without groups are still written as 1.
+pub const PAYLOAD_SCHEMA: u32 = 2;
+pub const BUNDLE_FORMAT: &str = "modscape-manager-payloads";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -60,6 +62,10 @@ pub struct Candidate {
     /// loader (another mod needs that exact file).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub force_pin: bool,
+    /// Mods that come with this one as a single fallback step ("B + C"). The
+    /// step counts only when every one of them fits the pack and has a build.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub with: Vec<Candidate>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -123,6 +129,14 @@ fn one() -> u32 {
 }
 
 impl Candidate {
+    /// This candidate and the mods that come with it (one fallback step).
+    pub fn members(&self) -> impl Iterator<Item = &Candidate> {
+        std::iter::once(self).chain(self.with.iter())
+    }
+    /// "B + C", for messages.
+    fn step_name(&self) -> String {
+        self.members().map(|m| m.name.as_str()).collect::<Vec<_>>().join(" + ")
+    }
     fn fits(&self, mc: &str, loader: Loader) -> bool {
         let loader_ok = self.loaders.is_empty() || self.loaders.contains(&loader);
         let mc_ok = self.mc_versions.is_empty()
@@ -188,6 +202,11 @@ pub fn prepare_for_save(p: &mut Payload, previous: Option<&Payload>, now: &str) 
     let fix_slots = |slots: &mut Vec<Slot>, notes: &mut Vec<String>| {
         slots.retain_mut(|s| {
             s.candidates.retain(|c| c.modrinth_id.is_some() || c.curseforge_id.is_some());
+            for c in s.candidates.iter_mut() {
+                c.with.retain(|m| m.modrinth_id.is_some() || m.curseforge_id.is_some());
+                // A group is a flat list: companions don't carry groups of their own.
+                for m in c.with.iter_mut() { m.with.clear(); }
+            }
             if s.candidates.is_empty() {
                 notes.push(format!("Removed an empty slot{}.", if s.label.is_empty() { String::new() } else { format!(" ({})", s.label) }));
                 false
@@ -237,11 +256,56 @@ pub fn prepare_for_save(p: &mut Payload, previous: Option<&Payload>, now: &str) 
     Ok(notes)
 }
 
-pub fn to_file_json(p: &Payload) -> AppResult<String> {
+/// Every slot in a payload (top-level mods, choice options, common).
+pub fn slots_of(p: &Payload) -> impl Iterator<Item = &Slot> {
+    p.items.iter().flat_map(|it| match it {
+        PayloadItem::Mod(s) => vec![s],
+        PayloadItem::Choice { options, common, .. } => options.iter().flat_map(|o| o.slots.iter()).chain(common.iter()).collect(),
+    })
+}
+
+/// Schema 2 = uses fallback groups (`with`), which an older app would silently
+/// ignore; it then refuses the file and says to update instead. Plain payloads
+/// stay schema 1 so older apps can still open them.
+fn schema_for(ps: &[&Payload]) -> u32 {
+    let grouped = ps.iter().any(|p| slots_of(p).any(|s| s.candidates.iter().any(|c| !c.with.is_empty())));
+    if grouped { PAYLOAD_SCHEMA } else { 1 }
+}
+
+fn for_sharing(p: &Payload) -> Payload {
     let mut clean = p.clone();
     clean.starter = false;
-    serde_json::to_string_pretty(&serde_json::json!({ "format": PAYLOAD_FORMAT, "schemaVersion": PAYLOAD_SCHEMA, "payload": clean }))
+    clean
+}
+
+pub fn to_file_json(p: &Payload) -> AppResult<String> {
+    serde_json::to_string_pretty(&serde_json::json!({ "format": PAYLOAD_FORMAT, "schemaVersion": schema_for(&[p]), "payload": for_sharing(p) }))
         .map_err(|e| AppError::Invalid(e.to_string()))
+}
+
+/// Several payloads in one file (Export selected). Nested payloads keep their
+/// `includes` ids; the import maps them onto whatever ids they get.
+pub fn bundle_json(ps: &[&Payload]) -> AppResult<String> {
+    let clean: Vec<Payload> = ps.iter().map(|p| for_sharing(p)).collect();
+    serde_json::to_string_pretty(&serde_json::json!({ "format": BUNDLE_FORMAT, "schemaVersion": schema_for(ps), "payloads": clean }))
+        .map_err(|e| AppError::Invalid(e.to_string()))
+}
+
+/// Reads a single-payload file or a bundle.
+pub fn parse_any(text: &str) -> AppResult<Vec<Payload>> {
+    let v: Value = serde_json::from_str(text).map_err(|e| AppError::Invalid(format!("That file isn't valid JSON: {e}")))?;
+    if v.get("format").and_then(Value::as_str) != Some(BUNDLE_FORMAT) {
+        return parse_file(text).map(|p| vec![p]);
+    }
+    if v.get("schemaVersion").and_then(Value::as_u64).unwrap_or(0) as u32 > PAYLOAD_SCHEMA {
+        return Err(AppError::Invalid("These payloads were saved by a newer Modscape Manager. Update the app to open them.".into()));
+    }
+    serde_json::from_value(v["payloads"].clone()).map_err(|e| AppError::Invalid(format!("The payload file is damaged: {e}")))
+}
+
+/// Same contents (what a pack would get), ignoring name, versions and dates.
+pub fn same_contents(a: &Payload, b: &Payload) -> bool {
+    content_of(a) == content_of(b)
 }
 
 pub fn parse_file(text: &str) -> AppResult<Payload> {
@@ -295,6 +359,9 @@ pub struct Row {
     pub label: String,
     #[serde(flatten)]
     pub status: SlotStatus,
+    /// The other mods in the same fallback step ("comes with C").
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub together: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -375,68 +442,101 @@ fn in_pack(pack: &Pack, c: &Candidate) -> Option<String> {
         })
 }
 
-async fn resolve_slot(pack: &Pack, s: &Slot, cat: &dyn Catalog) -> SlotStatus {
-    for c in &s.candidates {
-        if let Some(k) = in_pack(pack, c) {
-            return SlotStatus::InPack { name: pack.entries[&k].display.name.clone(), key: k };
-        }
-    }
+/// One member of a fallback step: catalog id to add (+ pin), or None when it
+/// has no build that fits the pack.
+async fn resolve_candidate(pack: &Pack, c: &Candidate, fallback: bool, cat: &dyn Catalog) -> Option<SlotStatus> {
     let prefer = match pack.source_preference {
         crate::model::SourcePreference::Curseforge => Source::Curseforge,
         _ => Source::Modrinth,
     };
-    let mut tried = Vec::new();
-    for (i, c) in s.candidates.iter().enumerate() {
-        if !c.fits(&pack.mc_version, pack.loader) {
-            continue;
-        }
-        tried.push(c.name.clone());
-        let ids = c.ids(prefer);
-        // A pinned candidate means exactly that file (on whichever site it's from).
-        if let Some(pin) = &c.pin_version {
-            let pid = if pin.chars().all(|ch| ch.is_ascii_digit()) { c.curseforge_id.map(curseforge::cf_id) } else { c.modrinth_id.clone() };
-            let cat_pin = if pin.chars().all(|ch| ch.is_ascii_digit()) { curseforge::cf_id(pin.parse().unwrap_or(0)) } else { pin.clone() };
-            if let (Some(pid), Ok(Some(v))) = (pid, cat.version(&cat_pin, false).await) {
-                let fits = v.supports_kind(&pack.mc_version, pack.loader, c.kind) || (resolve::kind_may_fall_back(c.kind) && v.fits_kind(pack.loader, c.kind));
-                if v.project_id == pid && (c.force_pin || fits) {
-                    let alt = ids.iter().find(|x| **x != pid).cloned();
-                    return SlotStatus::Add {
-                        project_id: pid,
-                        alt_id: alt,
-                        name: c.name.clone(),
-                        icon_url: c.icon_url.clone(),
-                        fallback: i > 0,
-                        kind: c.kind,
-                        pin_version: Some(cat_pin),
-                        pin_number: Some(c.pin_number.clone().unwrap_or(v.version_number)),
-                        force_pin: c.force_pin && !fits,
-                    };
-                }
-            }
-            continue;
-        }
-        for (j, pid) in ids.iter().enumerate() {
-            let vs = cat.versions_of(pid, &pack.mc_version, pack.loader, c.kind, false).await.unwrap_or_default();
-            if resolve::select_version_kind(&vs, &pack.mc_version, pack.loader, c.kind, pack.channel_policy).is_some() {
-                let alt = ids.iter().enumerate().find(|(x, _)| *x != j).map(|(_, id)| id.clone());
-                return SlotStatus::Add {
-                    project_id: pid.clone(),
+    let ids = c.ids(prefer);
+    // A pinned candidate means exactly that file (on whichever site it's from).
+    if let Some(pin) = &c.pin_version {
+        let pid = if pin.chars().all(|ch| ch.is_ascii_digit()) { c.curseforge_id.map(curseforge::cf_id) } else { c.modrinth_id.clone() };
+        let cat_pin = if pin.chars().all(|ch| ch.is_ascii_digit()) { curseforge::cf_id(pin.parse().unwrap_or(0)) } else { pin.clone() };
+        if let (Some(pid), Ok(Some(v))) = (pid, cat.version(&cat_pin, false).await) {
+            let fits = v.supports_kind(&pack.mc_version, pack.loader, c.kind) || (resolve::kind_may_fall_back(c.kind) && v.fits_kind(pack.loader, c.kind));
+            if v.project_id == pid && (c.force_pin || fits) {
+                let alt = ids.iter().find(|x| **x != pid).cloned();
+                return Some(SlotStatus::Add {
+                    project_id: pid,
                     alt_id: alt,
                     name: c.name.clone(),
                     icon_url: c.icon_url.clone(),
-                    fallback: i > 0,
+                    fallback,
                     kind: c.kind,
-                    pin_version: None,
-                    pin_number: None,
-                    force_pin: false,
-                };
+                    pin_version: Some(cat_pin),
+                    pin_number: Some(c.pin_number.clone().unwrap_or(v.version_number)),
+                    force_pin: c.force_pin && !fits,
+                });
             }
         }
+        return None;
+    }
+    for (j, pid) in ids.iter().enumerate() {
+        let vs = cat.versions_of(pid, &pack.mc_version, pack.loader, c.kind, false).await.unwrap_or_default();
+        if resolve::select_version_kind(&vs, &pack.mc_version, pack.loader, c.kind, pack.channel_policy).is_some() {
+            let alt = ids.iter().enumerate().find(|(x, _)| *x != j).map(|(_, id)| id.clone());
+            return Some(SlotStatus::Add {
+                project_id: pid.clone(),
+                alt_id: alt,
+                name: c.name.clone(),
+                icon_url: c.icon_url.clone(),
+                fallback,
+                kind: c.kind,
+                pin_version: None,
+                pin_number: None,
+                force_pin: false,
+            });
+        }
+    }
+    None
+}
+
+/// Resolves one slot: the first fallback step that works. A step is a
+/// candidate plus the mods that come `with` it; it works only when every
+/// member fits the pack and is in the pack already or has a build. Returns
+/// one status per member of the winning step, each with the names of the
+/// other members, or a single NoBuild.
+async fn resolve_slot(pack: &Pack, s: &Slot, cat: &dyn Catalog) -> Vec<(SlotStatus, Vec<String>)> {
+    let others = |c: &Candidate, m: &Candidate| c.members().filter(|x| !std::ptr::eq(*x, m)).map(|x| x.name.clone()).collect::<Vec<_>>();
+    // A step that's wholly in the pack already wins.
+    for c in &s.candidates {
+        let keys: Vec<Option<String>> = c.members().map(|m| in_pack(pack, m)).collect();
+        if keys.iter().all(Option::is_some) {
+            return c
+                .members()
+                .zip(keys)
+                .map(|(m, k)| {
+                    let k = k.unwrap();
+                    (SlotStatus::InPack { name: pack.entries[&k].display.name.clone(), key: k }, others(c, m))
+                })
+                .collect();
+        }
+    }
+    let mut tried = Vec::new();
+    'steps: for (i, c) in s.candidates.iter().enumerate() {
+        if !c.members().all(|m| m.fits(&pack.mc_version, pack.loader)) {
+            continue;
+        }
+        tried.push(c.step_name());
+        let mut out = Vec::new();
+        for m in c.members() {
+            let status = match in_pack(pack, m) {
+                Some(k) => SlotStatus::InPack { name: pack.entries[&k].display.name.clone(), key: k },
+                None => match resolve_candidate(pack, m, i > 0, cat).await {
+                    Some(st) => st,
+                    None => continue 'steps, // one member has no build: the whole step is out
+                },
+            };
+            out.push((status, others(c, m)));
+        }
+        return out;
     }
     if tried.is_empty() {
-        tried = s.candidates.iter().map(|c| format!("{} (not for this version/loader)", c.name)).collect();
+        tried = s.candidates.iter().map(|c| format!("{} (not for this version/loader)", c.step_name())).collect();
     }
-    SlotStatus::NoBuild { tried }
+    vec![(SlotStatus::NoBuild { tried }, vec![])]
 }
 
 /// What dropping `payload` into `pack` would do. `choices` overrides the
@@ -457,7 +557,7 @@ pub async fn plan(pack: &Pack, payload: &Payload, all: &HashMap<String, Payload>
                     // yourself count; ones only present as dependencies (Sodium via
                     // Iris) don't mean you picked that option.
                     let score = |o: &ChoiceOption| -> (usize, usize) {
-                        let keys: Vec<String> = o.slots.iter().filter_map(|s| s.candidates.iter().find_map(|c| in_pack(pack, c))).collect();
+                        let keys: Vec<String> = o.slots.iter().filter_map(|s| s.candidates.iter().flat_map(|c| c.members()).find_map(|c| in_pack(pack, c))).collect();
                         let own = keys.iter().filter(|k| pack.entries[*k].reason != crate::model::Reason::Dependency).count();
                         (own, keys.len())
                     };
@@ -473,7 +573,7 @@ pub async fn plan(pack: &Pack, payload: &Payload, all: &HashMap<String, Payload>
                     let other_option_in_pack = present
                         .iter()
                         .filter(|o| o.id != chosen)
-                        .flat_map(|o| o.slots.iter().flat_map(|s| s.candidates.iter().filter_map(|c| in_pack(pack, c))))
+                        .flat_map(|o| o.slots.iter().flat_map(|s| s.candidates.iter().flat_map(|c| c.members()).filter_map(|c| in_pack(pack, c))))
                         .filter_map(|k| pack.entries.get(&k).map(|e| e.display.name.clone()))
                         .collect();
                     choice_views.push(ChoiceView {
@@ -496,22 +596,24 @@ pub async fn plan(pack: &Pack, payload: &Payload, all: &HashMap<String, Payload>
             }
         }
     }
-    type Fut<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = (usize, SlotStatus)> + Send + 'a>>;
+    type Fut<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = (usize, Vec<(SlotStatus, Vec<String>)>)> + Send + 'a>>;
     let futs: Vec<Fut<'_>> = jobs.iter().enumerate().map(|(i, (_, _, _, s))| Box::pin(async move { (i, resolve_slot(pack, s, cat).await) }) as Fut<'_>).collect();
-    let resolved: Vec<(usize, SlotStatus)> = stream::iter(futs).buffer_unordered(8).collect().await;
-    let mut by_index: HashMap<usize, SlotStatus> = resolved.into_iter().collect();
+    let resolved: Vec<(usize, Vec<(SlotStatus, Vec<String>)>)> = stream::iter(futs).buffer_unordered(8).collect().await;
+    let mut by_index: HashMap<usize, Vec<(SlotStatus, Vec<String>)>> = resolved.into_iter().collect();
     let mut rows = Vec::new();
     let mut adding: HashSet<String> = HashSet::new();
     for (i, (from, label, choice, s)) in jobs.into_iter().enumerate() {
-        let status = by_index.remove(&i).unwrap_or(SlotStatus::NoBuild { tried: vec![] });
-        // The same mod via two payloads (or common + option) is added once.
-        if let SlotStatus::Add { project_id, .. } = &status {
-            if !adding.insert(project_id.clone()) {
-                continue;
+        let statuses = by_index.remove(&i).unwrap_or_else(|| vec![(SlotStatus::NoBuild { tried: vec![] }, vec![])]);
+        let label = if label.is_empty() { s.candidates.first().map(|c| c.step_name()).unwrap_or_default() } else { label };
+        for (status, together) in statuses {
+            // The same mod via two payloads (or common + option) is added once.
+            if let SlotStatus::Add { project_id, .. } = &status {
+                if !adding.insert(project_id.clone()) {
+                    continue;
+                }
             }
+            rows.push(Row { slot_id: s.id.clone(), from: from.clone(), choice: choice.clone(), label: label.clone(), status, together });
         }
-        let label = if label.is_empty() { s.candidates.first().map(|c| c.name.clone()).unwrap_or_default() } else { label };
-        rows.push(Row { slot_id: s.id.clone(), from, choice, label, status });
     }
     // Mods tagged with one of these payloads that no slot (any option) matches any more.
     let ids: HashSet<&String> = parts.iter().map(|p| &p.id).collect();
@@ -519,8 +621,8 @@ pub async fn plan(pack: &Pack, payload: &Payload, all: &HashMap<String, Payload>
         .iter()
         .flat_map(|p| p.items.iter())
         .flat_map(|it| match it {
-            PayloadItem::Mod(s) => s.candidates.iter().collect::<Vec<_>>(),
-            PayloadItem::Choice { options, common, .. } => options.iter().flat_map(|o| o.slots.iter()).chain(common.iter()).flat_map(|s| s.candidates.iter()).collect(),
+            PayloadItem::Mod(s) => s.candidates.iter().flat_map(|c| c.members()).collect::<Vec<_>>(),
+            PayloadItem::Choice { options, common, .. } => options.iter().flat_map(|o| o.slots.iter()).chain(common.iter()).flat_map(|s| s.candidates.iter()).flat_map(|c| c.members()).collect(),
         })
         .collect();
     let matches = |e: &crate::model::PackEntry| {
@@ -754,6 +856,74 @@ mod tests {
         let p = payload("p", vec![PayloadItem::Mod(slot("s1", vec![only26]))], vec![]);
         let r = block(plan(&pack_for("1.21.1", Loader::Fabric), &p, &all, &HashMap::new(), &f));
         assert!(matches!(&r.rows[0].status, SlotStatus::NoBuild { tried } if tried[0].contains("not for this version")));
+    }
+
+    fn group(name: &str, mr: &str, with: Vec<Candidate>) -> Candidate {
+        Candidate { with, ..cand(name, mr) }
+    }
+    fn row_names(p: &PayloadPlan) -> Vec<(String, Vec<String>)> {
+        p.rows.iter().filter_map(|r| match &r.status { SlotStatus::Add { name, .. } | SlotStatus::InPack { name, .. } => Some((name.clone(), r.together.clone())), _ => None }).collect()
+    }
+
+    #[test]
+    fn fallback_groups_count_only_when_every_member_works() {
+        let f = Fixture::load();
+        let all = HashMap::new();
+        let none = HashMap::new();
+        // A working group: both mods are added, each knowing the other.
+        let p = payload("p", vec![PayloadItem::Mod(slot("s", vec![group("Sodium", "AANobbMI", vec![cand("Mod Menu", "mOgUt4GM")])]))], vec![]);
+        let r = block(plan(&pack_for("1.21.1", Loader::Fabric), &p, &all, &none, &f));
+        assert_eq!(adds(&r), vec!["AANobbMI", "mOgUt4GM"]);
+        assert_eq!(row_names(&r), vec![("Sodium".into(), vec!["Mod Menu".into()]), ("Mod Menu".into(), vec!["Sodium".into()])]);
+        assert!(r.rows.iter().all(|x| x.label == "Sodium + Mod Menu"));
+
+        // One member has no build on 26.1.2: the whole group is skipped, the next step wins.
+        let p = payload("p", vec![PayloadItem::Mod(slot("s", vec![
+            group("New dep", "depNew00", vec![cand("Old dep", "depOld00")]),
+            cand("New dep alone", "depNew00"),
+        ]))], vec![]);
+        let r = block(plan(&pack_for("26.1.2", Loader::Fabric), &p, &all, &none, &f));
+        assert_eq!(adds(&r), vec!["depNew00"], "never half a group");
+        assert!(matches!(&r.rows[0].status, SlotStatus::Add { fallback: true, .. }));
+
+        // A member limited to another loader makes the group not fit; nothing fits → NoBuild names the group.
+        let mut neo_only = cand("Neo thing", "xchk0000");
+        neo_only.loaders = vec![Loader::Neoforge];
+        let p = payload("p", vec![PayloadItem::Mod(slot("s", vec![group("Sodium", "AANobbMI", vec![neo_only])]))], vec![]);
+        let r = block(plan(&pack_for("1.21.1", Loader::Fabric), &p, &all, &none, &f));
+        assert!(matches!(&r.rows[0].status, SlotStatus::NoBuild { tried } if tried == &vec!["Sodium + Neo thing (not for this version/loader)".to_string()]), "{:?}", r.rows);
+
+        // Half the group already in the pack: that one shows as in the pack, the other is added.
+        let mut pack = pack_for("1.21.1", Loader::Fabric);
+        let mut keys = counter();
+        block(add(&f, &mut pack, "sodium", &mut keys));
+        let p = payload("p", vec![PayloadItem::Mod(slot("s", vec![group("Sodium", "AANobbMI", vec![cand("Mod Menu", "mOgUt4GM")])]))], vec![]);
+        let r = block(plan(&pack, &p, &all, &none, &f));
+        assert!(matches!(&r.rows[0].status, SlotStatus::InPack { .. }));
+        assert_eq!(adds(&r), vec!["mOgUt4GM"]);
+    }
+
+    #[test]
+    fn files_use_schema_2_only_with_groups_and_bundles_round_trip() {
+        let plain = payload("plain", vec![PayloadItem::Mod(slot("s", vec![cand("Sodium", "AANobbMI")]))], vec![]);
+        let grouped = payload("grouped", vec![PayloadItem::Mod(slot("s", vec![group("Sodium", "AANobbMI", vec![cand("Lithium", "gvQqBUqZ")])]))], vec!["plain"]);
+        let schema = |t: &str| serde_json::from_str::<Value>(t).unwrap()["schemaVersion"].as_u64().unwrap();
+        assert_eq!(schema(&to_file_json(&plain).unwrap()), 1, "older apps can still open plain payloads");
+        assert_eq!(schema(&to_file_json(&grouped).unwrap()), 2);
+        let back = parse_file(&to_file_json(&grouped).unwrap()).unwrap();
+        assert_eq!(back.items, grouped.items, "groups survive the file");
+        let bundle = bundle_json(&[&plain, &grouped]).unwrap();
+        assert_eq!(schema(&bundle), 2);
+        let ps = parse_any(&bundle).unwrap();
+        assert_eq!(ps.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), vec!["plain", "grouped"]);
+        assert_eq!(parse_any(&to_file_json(&plain).unwrap()).unwrap().len(), 1, "single files read the same way");
+        // A file from a newer app is refused with a clear message.
+        let newer = bundle.replace("\"schemaVersion\": 2", "\"schemaVersion\": 9");
+        assert!(matches!(parse_any(&newer), Err(AppError::Invalid(m)) if m.contains("newer")));
+        // Group order inside a step doesn't count as a change; adding a member does.
+        let mut reordered = grouped.clone();
+        if let PayloadItem::Mod(s) = &mut reordered.items[0] { s.candidates[0].with.push(cand("Mod Menu", "mOgUt4GM")); }
+        assert!(!same_contents(&grouped, &reordered));
     }
 
     #[test]

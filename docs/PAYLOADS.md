@@ -26,16 +26,17 @@ To try changes in the app, run it from source with `scripts/dev.sh`. The first t
 ## Adding or changing a starter
 
 1. **Make it in the app.** Open the **Payloads** tab and build or edit the payload: slots, fallbacks, loader and version limits, *one of* choices, exact-file pins. Save it.
-2. **Export it.** In the payload editor, press **Export…** and save the `.payload.json` file anywhere (the Desktop is fine).
+2. **Export it.** In the payload editor, press **Export…** and save the file anywhere (the Desktop is fine). To publish several at once, use **Export…** at the top of the payload list and tick them all: they go into one `.payloads.json` file, and the payloads they include are ticked with them.
 3. **Add it to the starters:**
 
    ```bash
    python3 scripts/starters.py add ~/Desktop/My\ Payload.payload.json
    ```
 
-   - A starter with the **same name** (or `--id`) is **replaced** and keeps its id, so installs get it as an update.
+   - The file can hold one payload or several; every payload in it is added.
+   - A starter with the **same name** (or `--id`, for a file with one payload) is **replaced** and keeps its id, so installs get it as an update.
    - Otherwise it's **added** with the id `starter-<name>`. Choose one with `--id starter-building-tools`.
-   - The script checks the file before saving and says what to fix if something's off. For example, a payload can only *include* other payloads that are starters themselves.
+   - The script checks the file before saving and says what to fix if something's off. For example, a payload can only *include* other payloads that are starters themselves, or that are in the same file.
 4. **Look at the change** (optional, but handy):
 
    ```bash
@@ -102,6 +103,7 @@ or a **choice** (`options`, each a list of slots, plus `common` slots that come 
 | `kind` | `"resourcepack"`, `"shader"` or `"datapack"` (default: a mod). |
 | `pinVersion`, `pinNumber` | Always this exact file (Modrinth version id) and its version number. |
 | `forcePin` | Use the pinned file even if it isn't built for the pack's version/loader. Its own dependencies are skipped: the mod that needs it provides them (Roxy's exact Voxy file is the example). |
+| `with` | More candidates that come with this one as a single fallback step, e.g. `[{ "name": "Mod C", "modrinthId": "…" }]`. The step only counts when every mod in it fits the pack and has a build; otherwise the next candidate is tried. (Files that use it are written as `schemaVersion` 2, which version 0.1 of the app refuses with an "update the app" message instead of ignoring the extra mods.) |
 
 Run `python3 scripts/starters.py check` after editing by hand.
 

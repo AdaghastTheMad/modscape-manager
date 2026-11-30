@@ -516,6 +516,110 @@ async fn import_payload(app: tauri::AppHandle, state: St<'_>) -> AppResult<Optio
     import_payload_text(&state, &text).map(Some)
 }
 
+// ---------------- several payloads at once ----------------
+/// The file text for `ids`: one payload as a plain payload file, several as a bundle.
+pub fn export_payloads_text(st: &AppState, ids: &[String]) -> AppResult<(String, String)> {
+    let mut ps = Vec::new();
+    for id in ids {
+        ps.push(st.db.get_payload(id)?.ok_or_else(|| AppError::Invalid("One of those payloads no longer exists.".into()))?);
+    }
+    match ps.as_slice() {
+        [] => Err(AppError::Invalid("Pick at least one payload to export.".into())),
+        [p] => Ok((payload::to_file_json(p)?, format!("{}.payload.json", safe_file_name(&p.name)))),
+        _ => Ok((payload::bundle_json(&ps.iter().collect::<Vec<_>>())?, format!("{} payloads.payloads.json", ps.len()))),
+    }
+}
+
+#[tauri::command]
+async fn export_payloads(app: tauri::AppHandle, state: St<'_>, ids: Vec<String>) -> AppResult<Option<String>> {
+    let (json, name) = export_payloads_text(&state, &ids)?;
+    let title = if ids.len() == 1 { "Export payload" } else { "Export payloads" };
+    let picked = app.dialog().file().set_title(title).add_filter("Modscape Manager payloads", &["json"]).set_file_name(name).blocking_save_file();
+    let Some(fp) = picked else { return Ok(None) };
+    let path = fp.into_path().map_err(|e| AppError::Invalid(e.to_string()))?;
+    std::fs::write(&path, json).map_err(|e| AppError::Storage(format!("Couldn't write the file: {e}")))?;
+    Ok(Some(path.display().to_string()))
+}
+
+#[derive(serde::Serialize)]
+pub struct ImportedPayloads {
+    /// Imported (or already present, identical) payloads, in file order.
+    payloads: Vec<payload::Payload>,
+    /// How many of them are new here (the rest you already had, identical).
+    added: usize,
+    notes: Vec<String>,
+}
+
+/// Imports payload files (single or bundles). Ids already in use get a fresh
+/// id, unless that payload is identical to the one you have, which is reused.
+/// `includes` between the imported payloads follow their new ids.
+pub fn import_payloads_impl(st: &AppState, texts: &[String]) -> AppResult<ImportedPayloads> {
+    let mut incoming = Vec::new();
+    for t in texts {
+        incoming.extend(payload::parse_any(t)?);
+    }
+    if incoming.is_empty() {
+        return Err(AppError::Invalid("That file has no payloads in it.".into()));
+    }
+    let mut notes = Vec::new();
+    let mut id_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut reused = Vec::new();
+    let mut to_save = Vec::new();
+    for mut p in incoming {
+        if id_map.contains_key(&p.id) {
+            continue; // the same payload twice in one import
+        }
+        p.starter = false;
+        match st.db.get_payload(&p.id)? {
+            Some(have) if payload::same_contents(&have, &p) => {
+                id_map.insert(p.id.clone(), have.id.clone());
+                notes.push(format!("You already have \"{}\" with the same contents, so it was kept as it is.", have.name));
+                reused.push(have);
+            }
+            Some(_) => {
+                let new_id = uuid::Uuid::new_v4().to_string();
+                id_map.insert(p.id.clone(), new_id.clone());
+                notes.push(format!("\"{}\" differs from the payload you have with the same id, so it was imported as a copy.", p.name));
+                p.id = new_id;
+                p.name = format!("{} (imported)", p.name);
+                to_save.push(p);
+            }
+            None => {
+                id_map.insert(p.id.clone(), p.id.clone());
+                to_save.push(p);
+            }
+        }
+    }
+    let mut saved = Vec::new();
+    for mut p in to_save {
+        for inc in p.includes.iter_mut() {
+            if let Some(n) = id_map.get(inc) {
+                *inc = n.clone();
+            } else if st.db.get_payload(inc)?.is_none() {
+                notes.push(format!("\"{}\" includes a payload that wasn't in the file. Export it together with the payloads it includes.", p.name));
+            }
+        }
+        let r = save_payload_impl(st, p)?;
+        notes.extend(r.notes);
+        saved.push(r.payload);
+    }
+    notes.dedup();
+    let added = saved.len();
+    Ok(ImportedPayloads { payloads: saved.into_iter().chain(reused).collect(), added, notes })
+}
+
+#[tauri::command]
+async fn import_payloads(app: tauri::AppHandle, state: St<'_>) -> AppResult<Option<ImportedPayloads>> {
+    let picked = app.dialog().file().set_title("Import payloads").add_filter("Modscape Manager payloads", &["json"]).blocking_pick_files();
+    let Some(files) = picked else { return Ok(None) };
+    let mut texts = Vec::new();
+    for fp in files {
+        let path = fp.into_path().map_err(|e| AppError::Invalid(e.to_string()))?;
+        texts.push(std::fs::read_to_string(&path).map_err(|e| AppError::Storage(format!("Couldn't read {}: {e}", path.display())))?);
+    }
+    import_payloads_impl(&state, &texts).map(Some)
+}
+
 // ---------------- duplicate to another version ----------------
 #[tauri::command]
 async fn plan_port(state: St<'_>, pack: Pack, target: port::PortTarget) -> AppResult<port::PortPlan> {
@@ -1156,6 +1260,8 @@ pub fn run() {
             export_pack,
             import_pack_file,
             import_prism_instance,
+            export_payloads,
+            import_payloads,
             plan_add,
             plan_removal,
             entry_versions,
@@ -1195,6 +1301,67 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Modscape Manager");
+}
+
+#[cfg(test)]
+mod payload_files {
+    use super::*;
+    use payload::{Candidate, Payload, PayloadItem, Slot};
+
+    fn p(id: &str, name: &str, mr: &str, includes: &[&str]) -> Payload {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "name": name, "includes": includes,
+            "items": [{"kind": "mod", "id": format!("{id}-s"), "label": "", "candidates": [{"name": name, "modrinthId": mr}]}],
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn bundles_import_with_nested_ids_remapped() {
+        let st = AppState::new(Db::memory());
+        let child = p("child", "Child", "AANobbMI", &[]);
+        let parent = p("parent", "Parent", "gvQqBUqZ", &["child"]);
+        save_payload_impl(&st, child.clone()).unwrap();
+        save_payload_impl(&st, parent.clone()).unwrap();
+        let (text, name) = export_payloads_text(&st, &["parent".into(), "child".into()]).unwrap();
+        assert_eq!(name, "2 payloads.payloads.json");
+
+        // Someone else imports it: same ids are free there, kept as they are.
+        let other = AppState::new(Db::memory());
+        let r = import_payloads_impl(&other, &[text.clone()]).unwrap();
+        assert_eq!(r.payloads.len(), 2);
+        assert_eq!(other.db.get_payload("parent").unwrap().unwrap().includes, vec!["child"]);
+
+        // Importing it again where it already exists, unchanged: nothing is duplicated.
+        let r = import_payloads_impl(&other, &[text.clone()]).unwrap();
+        assert_eq!(other.db.all_payloads().unwrap().len(), 2, "{:?}", r.notes);
+
+        // The child was edited here: the incoming child no longer matches, so it
+        // comes in as a copy. The parent's contents still match, so it's reused.
+        let mut edited = other.db.get_payload("child").unwrap().unwrap();
+        edited.items.push(PayloadItem::Mod(Slot { id: "extra".into(), label: String::new(), candidates: vec![Candidate { name: "Iris".into(), modrinth_id: Some("YL57xq9U".into()), ..Default::default() }] }));
+        save_payload_impl(&other, edited).unwrap();
+        let mut parent_edit = other.db.get_payload("parent").unwrap().unwrap();
+        parent_edit.description = "renamed only".into(); // not a content change
+        save_payload_impl(&other, parent_edit).unwrap();
+        let r = import_payloads_impl(&other, &[text]).unwrap();
+        let all = other.db.all_payloads().unwrap();
+        assert_eq!(all.len(), 3, "only the changed child is copied: {:?}", r.notes);
+        let copy = all.iter().find(|x| x.name == "Child (imported)").expect("child copy");
+        // The parent was identical, so it was reused and still points at the local child.
+        assert_eq!(other.db.get_payload("parent").unwrap().unwrap().includes, vec!["child"]);
+        assert!(r.notes.iter().any(|n| n.contains("imported as a copy")));
+        assert_ne!(copy.id, "child");
+    }
+
+    #[test]
+    fn a_bundle_missing_a_nested_payload_says_so() {
+        let st = AppState::new(Db::memory());
+        let parent = p("parent", "Parent", "gvQqBUqZ", &["gone"]);
+        let text = payload::to_file_json(&parent).unwrap();
+        let r = import_payloads_impl(&st, &[text]).unwrap();
+        assert!(r.notes.iter().any(|n| n.contains("wasn't in the file")), "{:?}", r.notes);
+    }
 }
 
 /// Live checks against the real APIs. Not part of the normal test run

@@ -101,6 +101,8 @@ async fn dispatch(st: &AppState, cmd: &str, a: &Value) -> Result<Value, Value> {
         ),
         "list_payloads" => to_val(st.db.all_payloads()),
         "save_payload" => to_val(modscape_manager_lib::save_payload_impl(st, arg(a, "payload")?)),
+        "dev_export_payloads" => to_val(modscape_manager_lib::export_payloads_text(st, &arg::<Vec<String>>(a, "ids")?).map(|(text, name)| json!({"text": text, "name": name}))),
+        "dev_import_payloads" => to_val(modscape_manager_lib::import_payloads_impl(st, &arg::<Vec<String>>(a, "texts")?)),
         "delete_payload" => to_val(st.db.delete_payload(&arg::<String>(a, "id")?)),
         "restore_starter_payloads" => to_val(modscape_manager_lib::payload::seed_starters(&st.db, &store::now_iso(), true)),
         "plan_payload" => {

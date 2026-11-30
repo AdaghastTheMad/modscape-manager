@@ -146,6 +146,8 @@ export interface PCandidate {
   pinVersion?: string; pinNumber?: string;
   /** Use the pinned file even if it isn't built for the pack (another mod needs exactly it). */
   forcePin?: boolean;
+  /** Mods that come with this one as one fallback step; the step counts only if every one of them has a build. */
+  with?: PCandidate[];
 }
 export interface AnyVersion { versionId: string; versionNumber: string; versionType: string; gameVersions: string[]; loaders: string[]; date: string }
 export interface PSlot { id: string; label: string; candidates: PCandidate[] }
@@ -157,7 +159,8 @@ export type SlotStatus =
   | { status: "add"; projectId: string; altId?: string | null; name: string; iconUrl?: string | null; fallback: boolean; kind: EntryKindT; pinVersion?: string; pinNumber?: string; forcePin?: boolean }
   | { status: "noBuild"; tried: string[] }
 
-export type PlanRow = { slotId: string; from: string; choice?: string | null; label: string } & SlotStatus;
+export type PlanRow = { slotId: string; from: string; choice?: string | null; label: string; /** Other mods in the same fallback step. */ together?: string[] } & SlotStatus;
+export interface ImportedPayloads { payloads: Payload[]; /** New here; the rest were already present, identical. */ added: number; notes: string[] }
 export interface ChoiceView { id: string; label: string; from: string; options: [string, string][]; chosen: string; otherOptionInPack: string[] }
 export interface RemovedRow { key: string; name: string; neededBy: string[]; otherPayloads: string[]; userAdded: boolean; suggestRemove: boolean }
 export interface PayloadPlan { payloadId: string; name: string; version: number; applied: [string, number][]; rows: PlanRow[]; choices: ChoiceView[]; removed: RemovedRow[]; notes: string[] }
@@ -223,6 +226,10 @@ export const api = {
   payloadUpdates: (pack: Pack) => call<PayloadUpdate[]>("payload_updates", { pack }),
   exportPayload: (id: string) => call<string | null>("export_payload", { id }),
   importPayload: () => call<SavedPayload | null>("import_payload"),
+  /** One payload → a payload file; several → one file with all of them. */
+  exportPayloads: (ids: string[]) => call<string | null>("export_payloads", { ids }),
+  /** Pick one or more payload files (single payloads or several in one file). */
+  importPayloads: () => call<ImportedPayloads | null>("import_payloads"),
   exportPlan: (pack: Pack, format: ExportFormat, options: ExportOptions = {}) => call<ExportPlan>("export_plan", { pack, format, options }),
   exportPack: (pack: Pack, format: ExportFormat, options: ExportOptions = {}) => call<string | null>("export_pack", { pack, format, options }),
   importPackFile: () => call<ImportReport | null>("import_pack_file"),

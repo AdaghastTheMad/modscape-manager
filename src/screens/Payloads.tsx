@@ -126,9 +126,10 @@ function PinPicker({ c, onChange, onClose }: { c: PCandidate; onChange: (c: PCan
 }
 
 // ---------------------------------------------------------------- slot editor
-function CandidateRow({ c, index, count, onChange, onMove, onRemove }: {
-  c: PCandidate; index: number; count: number; onChange: (c: PCandidate) => void; onMove: (d: -1 | 1) => void; onRemove: () => void;
+function CandidateRow({ c, index, count, onChange, onMove, onRemove, onAddWith }: {
+  c: PCandidate; index: number; count: number; onChange: (c: PCandidate) => void; onMove: (d: -1 | 1) => void; onRemove: () => void; onAddWith: () => void;
 }) {
+  const withs = c.with ?? [];
   const loaders = c.loaders ?? [];
   const [versions, setVersions] = useState((c.mcVersions ?? []).join(", "));
   const toggle = (l: Loader) => onChange({ ...c, loaders: loaders.includes(l) ? loaders.filter((x) => x !== l) : [...loaders, l] });
@@ -137,10 +138,19 @@ function CandidateRow({ c, index, count, onChange, onMove, onRemove }: {
     <li className="cand">
       <span className="muted cand__n" title={index === 0 ? "Tried first" : "Fallback"}>{index + 1}.</span>
       <ModIcon url={c.iconUrl} label={c.name} size={24} />
-      <span className="grow">
+      <span className="grow cand__names">
         <strong>{c.name}</strong>
         {c.modrinthId && <span className="mini-badge mr">MR</span>}{c.curseforgeId != null && <span className="mini-badge cf">CF</span>}
         {c.kind && c.kind !== "mod" && <span className="mini-badge">{c.kind}</span>}
+        {withs.map((m, j) => (
+          <span key={`${m.modrinthId ?? ""}:${m.curseforgeId ?? ""}:${j}`} className="cand__with">
+            <span className="muted">+</span> <strong>{m.name}</strong>
+            <button type="button" className="chip chip--x" aria-label={`Remove ${m.name} from this step`} title="Remove from this step"
+              onClick={() => onChange({ ...c, with: withs.filter((_, k) => k !== j) })}>✕</button>
+          </span>
+        ))}
+        <button type="button" className="chip" onClick={onAddWith}
+          title="Add a mod that comes together with this one. The step only counts if every mod in it has a build; otherwise the next fallback is tried.">+ With…</button>
       </span>
       <button type="button" className="chip" aria-pressed={!!c.pinVersion} onClick={() => setPinning(true)}
         title={c.pinVersion ? `Always this exact file${c.forcePin ? ", even when it isn't built for the pack" : ""}` : "Pin an exact file"}>
@@ -162,8 +172,11 @@ function CandidateRow({ c, index, count, onChange, onMove, onRemove }: {
   );
 }
 
-function SlotEditor({ slot, onChange, onRemove, mover }: { slot: PSlot; onChange: (s: PSlot) => void; onRemove: () => void; mover?: Mover }) {
+function SlotEditor({ slot, onChange, onRemove, mover, onToChoice }: { slot: PSlot; onChange: (s: PSlot) => void; onRemove: () => void; mover?: Mover; onToChoice?: () => void }) {
   const [adding, setAdding] = useState(false);
+  /** Index of the candidate getting a companion ("+ With…"), if any. */
+  const [addingWith, setAddingWith] = useState<number | null>(null);
+  const grouped = slot.candidates.some((c) => (c.with ?? []).length > 0);
   const set = (cands: PCandidate[]) => onChange({ ...slot, candidates: cands });
   const move = (i: number, d: -1 | 1) => { const c = [...slot.candidates]; [c[i], c[i + d]] = [c[i + d], c[i]]; set(c); };
   return (
@@ -171,19 +184,31 @@ function SlotEditor({ slot, onChange, onRemove, mover }: { slot: PSlot; onChange
       <div className="row">
         <input className="mc-input slot-label" placeholder={slot.candidates[0]?.name ?? "Slot label"} value={slot.label}
           onChange={(e) => onChange({ ...slot, label: e.target.value })} aria-label="Slot label" />
-        <span className="grow muted" style={{ fontSize: 12 }}>{slot.candidates.length > 1 ? "first candidate that fits the pack and has a build wins" : ""}</span>
+        <span className="grow muted" style={{ fontSize: 12 }}>
+          {slot.candidates.length > 1 ? "the first step that fits the pack and has a build wins" : ""}
+          {grouped ? `${slot.candidates.length > 1 ? "; " : ""}a step with several mods needs a build of every one` : ""}
+        </span>
         {mover && <MoveButtons {...mover} />}
         <Button size="small" onClick={() => setAdding(true)}>+ Fallback</Button>
+        {onToChoice && <Button size="small" onClick={onToChoice} title="Turn this into a choice: this fallback list becomes its first option, and you add the others">Make it a choice</Button>}
         <Button size="small" variant="danger" onClick={onRemove} aria-label="Remove slot">Remove</Button>
       </div>
       <ul className="cand-list">
         {slot.candidates.map((c, i) => (
           <CandidateRow key={`${c.modrinthId ?? ""}:${c.curseforgeId ?? ""}:${i}`} c={c} index={i} count={slot.candidates.length}
             onChange={(n) => set(slot.candidates.map((x, j) => (j === i ? n : x)))} onMove={(d) => move(i, d)}
-            onRemove={() => set(slot.candidates.filter((_, j) => j !== i))} />
+            onRemove={() => set(slot.candidates.filter((_, j) => j !== i))} onAddWith={() => { setAdding(false); setAddingWith(i); }} />
         ))}
       </ul>
       {adding && <ModPicker placeholder="Add a fallback mod…" onClose={() => setAdding(false)} onPick={(c) => { set([...slot.candidates, c]); setAdding(false); }} />}
+      {addingWith != null && slot.candidates[addingWith] && (
+        <ModPicker placeholder={`Add a mod that comes with ${slot.candidates[addingWith].name}…`} onClose={() => setAddingWith(null)}
+          onPick={(m) => {
+            const i = addingWith;
+            set(slot.candidates.map((x, j) => (j === i ? { ...x, with: [...(x.with ?? []), m] } : x)));
+            setAddingWith(null);
+          }} />
+      )}
     </div>
   );
 }
@@ -202,8 +227,11 @@ function SlotList({ slots, onChange, addLabel }: { slots: PSlot[]; onChange: (s:
   );
 }
 
-function ChoiceEditor({ item, onChange, onRemove, mover }: { item: Extract<PItem, { kind: "choice" }>; onChange: (i: PItem) => void; onRemove: () => void; mover?: Mover }) {
+function ChoiceEditor({ item, onChange, onRemove, mover, onUnwrap }: { item: Extract<PItem, { kind: "choice" }>; onChange: (i: PItem) => void; onRemove: () => void; mover?: Mover; onUnwrap: (mods: PItem[]) => void }) {
   const setOpt = (i: number, o: PChoiceOption) => onChange({ ...item, options: item.options.map((x, j) => (j === i ? o : x)) });
+  // Only one option left (empty ones don't count): its mods and the common ones become plain mods again.
+  const filled = item.options.filter((o) => o.slots.length > 0);
+  const unwrapSlots = filled.length <= 1 ? [...(filled[0]?.slots ?? []), ...item.common] : null;
   return (
     <div className="choice-ed">
       <div className="row">
@@ -212,6 +240,11 @@ function ChoiceEditor({ item, onChange, onRemove, mover }: { item: Extract<PItem
         <span className="grow" />
         {mover && <MoveButtons {...mover} />}
         <Button size="small" onClick={() => onChange({ ...item, options: [...item.options, { id: uid(), label: `Option ${item.options.length + 1}`, slots: [] }] })}>+ Option</Button>
+        <Button size="small" disabled={!unwrapSlots || unwrapSlots.length === 0}
+          title={!unwrapSlots ? "Only works with one option left: remove the others first" : unwrapSlots.length === 0 ? "This choice has no mods yet" : "Turn the remaining option back into plain mods (fallback lists)"}
+          onClick={() => unwrapSlots && onUnwrap(unwrapSlots.map((sl) => ({ kind: "mod" as const, ...sl })))}>
+          {unwrapSlots && unwrapSlots.length > 1 ? "Make it separate mods" : "Make it a fallback list"}
+        </Button>
         <Button size="small" variant="danger" onClick={onRemove}>Remove choice</Button>
       </div>
       {item.options.map((o, i) => (
@@ -234,7 +267,7 @@ function ChoiceEditor({ item, onChange, onRemove, mover }: { item: Extract<PItem
 }
 
 // ---------------------------------------------------------------- payload editor
-function PayloadEditor({ initial, all, onSaved, onDeleted }: { initial: Payload; all: Payload[]; onSaved: (p: Payload) => void; onDeleted: () => void }) {
+function PayloadEditor({ initial, all, onSaved, onDeleted, onExport }: { initial: Payload; all: Payload[]; onSaved: (p: Payload) => void; onDeleted: () => void; onExport: (id: string) => void }) {
   const [p, setP] = useState(initial);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
@@ -245,6 +278,13 @@ function PayloadEditor({ initial, all, onSaved, onDeleted }: { initial: Payload;
   const edit = (fn: (p: Payload) => Payload) => { setP(fn); setDirty(true); };
   const setItem = (i: number, it: PItem) => edit((x) => ({ ...x, items: x.items.map((y, j) => (j === i ? it : y)) }));
   const removeItem = (i: number) => edit((x) => ({ ...x, items: x.items.filter((_, j) => j !== i) }));
+  const replaceItem = (i: number, with_: PItem[]) => edit((x) => ({ ...x, items: [...x.items.slice(0, i), ...with_, ...x.items.slice(i + 1)] }));
+  // The slot keeps its id, so turning it into a choice and straight back isn't a change.
+  const toChoice = (s: PSlot): PItem => ({
+    kind: "choice", id: uid(), label: s.label || s.candidates[0]?.name || "Choice",
+    options: [{ id: uid(), label: s.label || s.candidates[0]?.name || "Option 1", slots: [s] }, { id: uid(), label: "Option 2", slots: [] }],
+    common: [],
+  });
   const save = async () => {
     setError(null);
     try { const r = await api.savePayload(p); setP(r.payload); setNotes(r.notes); setDirty(false); onSaved(r.payload); return true; }
@@ -281,8 +321,8 @@ function PayloadEditor({ initial, all, onSaved, onDeleted }: { initial: Payload;
             what: it.label || (it.kind === "mod" ? it.candidates[0]?.name : "choice") || "item",
           } : undefined;
           return it.kind === "mod"
-            ? <SlotEditor key={it.id} slot={it} onChange={(s) => setItem(i, { kind: "mod", ...s })} onRemove={() => removeItem(i)} mover={mover} />
-            : <ChoiceEditor key={it.id} item={it} onChange={(n) => setItem(i, n)} onRemove={() => removeItem(i)} mover={mover} />;
+            ? <SlotEditor key={it.id} slot={it} onChange={(s) => setItem(i, { kind: "mod", ...s })} onRemove={() => removeItem(i)} mover={mover} onToChoice={() => setItem(i, toChoice(it))} />
+            : <ChoiceEditor key={it.id} item={it} onChange={(n) => setItem(i, n)} onRemove={() => removeItem(i)} mover={mover} onUnwrap={(mods) => replaceItem(i, mods)} />;
         })}
         {p.items.length === 0 && <p className="muted">No mods yet. Add one below, or nest other payloads above.</p>}
         {adding ? <ModPicker onClose={() => setAdding(false)} onPick={(c) => { edit((x) => ({ ...x, items: [...x.items, { kind: "mod", id: uid(), label: "", candidates: [c] }] })); setAdding(false); }} /> : (
@@ -297,7 +337,7 @@ function PayloadEditor({ initial, all, onSaved, onDeleted }: { initial: Payload;
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div className="row">
           <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>
-          <Button onClick={async () => { try { await api.exportPayload(p.id); } catch (e) { setError(e as AppError); } }} disabled={dirty} title={dirty ? "Save first" : undefined}>Export…</Button>
+          <Button onClick={() => onExport(p.id)} disabled={dirty} title={dirty ? "Save first" : "Export this payload (and the payloads it includes) to share it"}>Export…</Button>
           <Button onClick={async () => {
             try { const r = await api.savePayload({ ...p, id: crypto.randomUUID(), name: `${p.name} (copy)`, starter: false, version: 1 }); onSaved(r.payload); }
             catch (e) { setError(e as AppError); }
@@ -320,12 +360,91 @@ function PayloadEditor({ initial, all, onSaved, onDeleted }: { initial: Payload;
   );
 }
 
+// ---------------------------------------------------------------- export several
+/** Every payload `id` includes, directly or through others (cycle-safe). */
+function nestedOf(id: string, byId: Map<string, Payload>): string[] {
+  const out = new Set<string>();
+  const todo = [...(byId.get(id)?.includes ?? [])];
+  while (todo.length) {
+    const x = todo.pop()!;
+    if (x === id || out.has(x) || !byId.has(x)) continue;
+    out.add(x);
+    todo.push(...byId.get(x)!.includes);
+  }
+  return [...out];
+}
+
+function ExportPayloadsDialog({ all, initial, onClose, onDone }: { all: Payload[]; initial: string[]; onClose: () => void; onDone: (msg: string) => void }) {
+  const byId = useMemo(() => new Map(all.map((p) => [p.id, p])), [all]);
+  const withNested = (ids: string[]) => [...new Set(ids.flatMap((id) => [id, ...nestedOf(id, byId)]))];
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(withNested(initial)));
+  const [error, setError] = useState<AppError | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Why a payload is ticked although you didn't tick it: something you picked includes it.
+  const neededBy = (id: string) => all.filter((p) => p.id !== id && picked.has(p.id) && nestedOf(p.id, byId).includes(id)).map((p) => p.name);
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(picked);
+    if (on) for (const x of [id, ...nestedOf(id, byId)]) next.add(x);
+    else next.delete(id);
+    setPicked(next);
+  };
+  const missing = [...picked].flatMap((id) => nestedOf(id, byId).filter((n) => !picked.has(n)).map((n) => byId.get(n)!.name));
+  const ids = all.filter((p) => picked.has(p.id)).map((p) => p.id); // list order
+  return (
+    <Modal title="Export payloads" width={560} onClose={onClose}>
+      <div className="stack-lg">
+        <p className="muted" style={{ margin: 0 }}>
+          Tick the payloads to share. They're saved together in one file, and the payloads they include are ticked with them so the file works on its own.
+          Whoever imports it can pick several files at once too.
+        </p>
+        <div className="row">
+          <Button size="small" onClick={() => setPicked(new Set(all.map((p) => p.id)))}>Select all</Button>
+          <Button size="small" onClick={() => setPicked(new Set())}>Select none</Button>
+          <span className="grow" />
+          <span className="muted" style={{ fontSize: 12 }}>{picked.size} of {all.length} selected</span>
+        </div>
+        <ul className="entry-list export-pick">
+          {all.map((p) => {
+            const by = picked.has(p.id) ? neededBy(p.id) : [];
+            return (
+              <li key={p.id} className="entry">
+                <label className="mc-check grow">
+                  <input type="checkbox" checked={picked.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
+                  <span className="grow">
+                    <span className="hit__name">{p.name}</span>
+                    <span className="hit__meta" style={{ display: "block" }}>
+                      {describePayload(p)}{p.starter ? " · starter" : ""}{by.length > 0 ? ` · included by ${by.join(", ")}` : ""}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        {missing.length > 0 && <Notice title="Some included payloads aren't ticked">{[...new Set(missing)].join(", ")} won't be in the file, so the payloads that include them will be missing those mods for whoever imports it.</Notice>}
+        {error && <ErrorNotice error={error} />}
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" disabled={ids.length === 0 || busy} onClick={async () => {
+            setBusy(true); setError(null);
+            try {
+              const path = await api.exportPayloads(ids);
+              if (path) onDone(`Exported ${ids.length} payload${ids.length === 1 ? "" : "s"} to ${path}`);
+            } catch (e) { setError(e as AppError); } finally { setBusy(false); }
+          }}>{ids.length > 1 ? `Export ${ids.length} payloads…` : "Export…"}</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ---------------------------------------------------------------- screen
 export function Payloads() {
   const [list, setList] = useState<Payload[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [error, setError] = useState<AppError | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ title: string; lines?: string[] } | null>(null);
+  const [exporting, setExporting] = useState<string[] | null>(null);
   const refresh = async (select?: string) => {
     try { const l = await api.listPayloads(); setList(l); if (select) setSel(select); else if (!sel && l[0]) setSel(l[0].id); }
     catch (e) { setError(e as AppError); }
@@ -338,13 +457,23 @@ export function Payloads() {
     <>
     <Split id="payloads" className="payloads-screen" defaults={[0.6, 1.6]} mins={[240, 420]} labels={["the payload list", "the payload editor"]}>
       <Panel title="Payloads" className="pane" actions={<>
-        <Button size="small" onClick={() => guard(async () => { try { const r = await api.importPayload(); if (r) refresh(r.payload.id); } catch (e) { setError(e as AppError); } })}>Import…</Button>
+        <Button size="small" title="Import one or more payload files" onClick={() => guard(async () => {
+          try {
+            setError(null);
+            const r = await api.importPayloads();
+            if (!r) return;
+            const n = r.added;
+            setNote({ title: n === 0 ? "Nothing new: you already have these payloads" : `Imported ${n} payload${n === 1 ? "" : "s"}`, lines: r.notes });
+            refresh(r.payloads[0]?.id);
+          } catch (e) { setError(e as AppError); }
+        })}>Import…</Button>
+        <Button size="small" disabled={!list?.length} title="Pick payloads to export into one file" onClick={() => guard(() => setExporting(sel ? [sel] : []))}>Export…</Button>
         <Button size="small" variant="primary" onClick={() => guard(async () => { const r = await api.savePayload(newPayload()); refresh(r.payload.id); })}>New</Button>
       </>}>
         <div className="pane__body stack">
           <p className="muted" style={{ fontSize: 12, margin: 0 }}>Reusable bundles you drop into any pack. They store projects, not files, so one payload works on every version and loader.</p>
           {error && <ErrorNotice error={error} />}
-          {note && <Notice tone="ok" title={note} />}
+          {note && <Notice tone="ok" title={note.title}>{note.lines?.map((l, i) => <div key={i}>{l}</div>)}<div style={{ marginTop: 4 }}><Button size="small" onClick={() => setNote(null)}>OK</Button></div></Notice>}
           <ul className="entry-list">
             {(list ?? []).map((p) => (
               <li key={p.id} className={`entry${sel === p.id ? " entry--sel" : ""}`} tabIndex={0} onClick={() => pick(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(p.id); } }}>
@@ -356,16 +485,17 @@ export function Payloads() {
             ))}
           </ul>
           {list && list.length === 0 && <div className="empty-state"><p>No payloads. Press New to bundle mods you always use, Import one someone shared, or bring back the starters below.</p></div>}
-          <Button size="small" onClick={async () => { const n = await api.restoreStarterPayloads(); setNote(n ? `Restored ${n} starter payload${n === 1 ? "" : "s"}.` : "All starter payloads are already here."); refresh(); }}>Restore starter payloads</Button>
+          <Button size="small" onClick={async () => { const n = await api.restoreStarterPayloads(); setNote({ title: n ? `Restored ${n} starter payload${n === 1 ? "" : "s"}.` : "All starter payloads are already here." }); refresh(); }}>Restore starter payloads</Button>
         </div>
       </Panel>
       <Panel title={current ? current.name : "Payload"} className="pane">
         <div className="pane__body">
-          {current ? <PayloadEditor initial={current} all={list ?? []} onSaved={(p) => refresh(p.id)} onDeleted={() => { setSel(null); refresh(); }} />
+          {current ? <PayloadEditor initial={current} all={list ?? []} onSaved={(p) => refresh(p.id)} onDeleted={() => { setSel(null); refresh(); }} onExport={(id) => setExporting([id])} />
             : <div className="empty-state"><p>Pick a payload, or make a new one.</p></div>}
         </div>
       </Panel>
     </Split>
+      {exporting && list && <ExportPayloadsDialog all={list} initial={exporting} onClose={() => setExporting(null)} onDone={(m) => { setExporting(null); setNote({ title: m }); }} />}
       {prompt}
     </>
   );

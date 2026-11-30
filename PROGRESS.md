@@ -8,10 +8,21 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Done:** all 14 milestones in CLAUDE.md, from the skeleton through Live Scan. Tested on macOS and built successfully as a .deb on Linux.
 - **Windows:** an installer exists now (`Modscape Manager_0.1.0_x64-setup.exe`), built by GitHub on a Windows machine with all tests passing. It lives on the `windows` branch, not `master` yet. Not tried on a real Windows PC yet; a friend is about to test it.
 - **Not Done yet:** the .AppImage hasn't been tested on Linux. The Windows build hasn't been run by a person yet. The app can't search the mods inside a pack. New request from private reviews: an "orphan config cleaner" that compares a pack's config folder with its installed mod jars and clears out config files and folders that don't belong to any installed mod.
-- **Version 0.2 in progress:** M15 (tooltips + pack search) is done. M16 (resizable panes + interface zoom) is built and waiting for your review. M17–M19 are planned (see CLAUDE.md, Milestones).
-- **Next Step:** open the app from source (`scripts/dev.sh`), drag the gap between two panes, then press ⌘= twice and ⌘0.
+- **Version 0.2 in progress:** M15 (tooltips + pack search) is done. M16 (resizable panes + interface zoom) is done. M17 (payload groups, list ⇄ choice, exporting and importing several payloads) is built and waiting for your review. M18–M19 are planned (see CLAUDE.md, Milestones).
+- **Next Step:** open the app from source (`scripts/dev.sh`), go to Payloads, press **+ With…** on a fallback and add a second mod, then press **Export…** at the top of the list and tick two payloads.
 
 ## Log
+
+### 2026-11-30 (M17)
+- M16 approved by AdaghastTheMad (the graph can sit off-centre after resizing a pane; the Fit button puts it back).
+- Payload fallbacks can now be a group of mods: **+ With…** on a fallback adds mods that go in together ("Mod A, or else Mod B + Mod C"). A group only counts when every mod in it has a build; otherwise the next fallback is tried.
+- **Make it a choice** turns a fallback list into the first option of a "one of" item. **Make it a fallback list** turns a choice with one option left back into plain mods.
+- **Export…** at the top of the payload list: tick any number of payloads and they go into one file, with the payloads they include ticked automatically. **Import…** takes several files at once. Payloads you already have, unchanged, aren't duplicated; changed ones come in as "(imported)" copies, and nested payloads stay linked.
+- Payload files that use groups can't be opened by version 0.1 of the app; it asks to update instead of quietly losing the extra mods. Files without groups still open there.
+- `scripts/starters.py add` accepts a file with several payloads. docs/PAYLOADS.md and the README are updated.
+- Tested: 4 new Rust tests (93 in all pass), and in the browser against the real core and live Modrinth data. The file save/open windows themselves only exist in the desktop app, so those weren't exercised.
+- Also: analogies used to explain a feature now stay out of the docs (new rule in CLAUDE.md).
+- Next: AdaghastTheMad reviews M17; then M18 (the orphan config cleaner).
 
 ### 2026-11-30 (M16)
 - M15 approved by AdaghastTheMad.

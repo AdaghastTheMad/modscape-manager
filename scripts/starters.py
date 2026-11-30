@@ -3,14 +3,15 @@
 (src-tauri/data/starter_payloads.json). See docs/PAYLOADS.md.
 
     python3 scripts/starters.py list
-    python3 scripts/starters.py add  <exported.payload.json> [--id starter-name]
+    python3 scripts/starters.py add  <exported.payload(s).json> [--id starter-name]
     python3 scripts/starters.py remove <starter-id>
     python3 scripts/starters.py check
 
-`add` takes a payload you exported from the app (Payloads → Export…). If a
-starter with the same id or name exists it's replaced (keeping its id, so
-installs that have it get the update); otherwise it's added as a new starter.
-Nested payloads (`includes`) must be starters too. `check` validates the file.
+`add` takes a file you exported from the app (Payloads → Export…), with one
+payload or several. If a starter with the same id or name exists it's replaced
+(keeping its id, so installs that have it get the update); otherwise it's added
+as a new starter. Nested payloads (`includes`) must be starters too, or be in
+the same file (export them together). `check` validates the file.
 """
 import json
 import re
@@ -19,6 +20,7 @@ from pathlib import Path
 
 FILE = Path(__file__).resolve().parent.parent / "src-tauri" / "data" / "starter_payloads.json"
 FORMATS = ("modscape-manager-payload", "modpack-planner-payload")
+BUNDLE = "modscape-manager-payloads"
 
 
 def load():
@@ -51,6 +53,7 @@ def problems(d):
             for s in slots:
                 for c in s.get("candidates", []):
                     yield c
+                    yield from c.get("with", [])  # mods that come with it (one fallback step)
         slots = []
         for it in p.get("items", []):
             if it.get("kind") == "mod":
@@ -103,35 +106,48 @@ def main(argv):
         return 0
     if cmd == "add":
         if not rest:
-            print("usage: starters.py add <exported.payload.json> [--id starter-name]")
+            print("usage: starters.py add <exported.payload(s).json> [--id starter-name]")
             return 2
         src = json.loads(Path(rest[0]).expanduser().read_text(encoding="utf-8"))
-        if src.get("format") not in FORMATS:
+        if src.get("format") == BUNDLE:
+            incoming = src.get("payloads", [])
+        elif src.get("format") in FORMATS:
+            incoming = [src["payload"]]
+        else:
             print("That file isn't a payload exported from the app (Payloads → Export…).")
             return 1
-        p = src["payload"]
         want_id = rest[rest.index("--id") + 1] if "--id" in rest else None
-        existing = next((x for x in d["payloads"] if x["id"] == (want_id or p.get("id")) or x["name"].lower() == p["name"].lower()), None)
-        new = {
-            "id": existing["id"] if existing else (want_id or f"starter-{slug(p['name'])}"),
-            "name": p["name"].strip(),
-            "description": p.get("description", "").strip(),
-            "items": p.get("items", []),
-            "includes": p.get("includes", []),
-            "version": existing.get("version", 1) if existing else 1,
-            "starter": True,
-        }
-        if existing:
-            d["payloads"][d["payloads"].index(existing)] = new
-            print(f"Replaced starter {new['id']} ({new['name']}). Installs that haven't edited it update on their next start.")
-        else:
-            d["payloads"].append(new)
-            print(f"Added starter {new['id']} ({new['name']}). Every install gets it on its next start.")
+        if want_id and len(incoming) > 1:
+            print("--id only works with a file that holds one payload.")
+            return 2
+        # First give every incoming payload its starter id, so includes between them can follow.
+        id_map, plans = {}, []
+        for p in incoming:
+            existing = next((x for x in d["payloads"] if x["id"] == (want_id or p.get("id")) or x["name"].lower() == p["name"].lower()), None)
+            new_id = existing["id"] if existing else (want_id or f"starter-{slug(p['name'])}")
+            id_map[p.get("id")] = new_id
+            plans.append((p, existing, new_id))
+        for p, existing, new_id in plans:
+            new = {
+                "id": new_id,
+                "name": p["name"].strip(),
+                "description": p.get("description", "").strip(),
+                "items": p.get("items", []),
+                "includes": [id_map.get(i, i) for i in p.get("includes", [])],
+                "version": existing.get("version", 1) if existing else 1,
+                "starter": True,
+            }
+            if existing:
+                d["payloads"][d["payloads"].index(existing)] = new
+                print(f"Replaced starter {new['id']} ({new['name']}). Installs that haven't edited it update on their next start.")
+            else:
+                d["payloads"].append(new)
+                print(f"Added starter {new['id']} ({new['name']}). Every install gets it on its next start.")
         ps = problems(d)
         for x in ps:
             print("  ✘", x)
         if ps:
-            print("Not saved. Fix the above (e.g. export the nested payloads as starters first), then try again.")
+            print("Not saved. Fix the above (e.g. export the nested payloads together with it), then try again.")
             return 1
         save(d)
         return 0
