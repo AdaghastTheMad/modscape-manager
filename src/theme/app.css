@@ -227,3 +227,7 @@ body.split-dragging .split-handle::after { background: var(--tooltip-purple); }
 .clean-list { max-height: 260px; overflow: auto; }
 .clean-row { cursor: default; }
 .clean-row .mc-check { align-items: flex-start; }
+
+/* Paths wrap at their slashes, and anywhere if one part is still too long. */
+.path-text { overflow-wrap: anywhere; }
+.mc-modal code, .mc-notice code { overflow-wrap: anywhere; }

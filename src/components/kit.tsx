@@ -110,6 +110,16 @@ export function Tooltip({ name, lines = [], badge, placement = "right", children
   );
 }
 
+/** A file path in <code>, allowed to wrap after each "/" (or "\\") so long paths stay inside their box. */
+export function PathText({ path }: { path: string }) {
+  // Split after each separator (no regex lookbehind: older WebKit can't parse it).
+  const parts: string[] = [];
+  let cur = "";
+  for (const ch of path) { cur += ch; if (ch === "/" || ch === "\\") { parts.push(cur); cur = ""; } }
+  if (cur) parts.push(cur);
+  return <code className="path-text">{parts.map((p, i) => <span key={i}>{p}{i < parts.length - 1 && <wbr />}</span>)}</code>;
+}
+
 export function SourceBadge({ source }: { source: "modrinth" | "curseforge" }) {
   return <span className={`mc-badge mc-badge--${source}`}>{source === "modrinth" ? "Modrinth" : "CurseForge"}</span>;
 }

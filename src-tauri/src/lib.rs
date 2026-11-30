@@ -599,6 +599,39 @@ pub fn config_clean_trash_impl(st: &AppState, instance: &std::path::Path, templa
     Ok(CleanDone { moved: r.moved, shown_to: shown_path(&dest) })
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanSaved {
+    /// The new template (the original is left as it was).
+    template: templates::TemplateView,
+    removed: Vec<String>,
+}
+
+/// Saves the cleaned template as a new one: a copy of `template` named `name`,
+/// without `names` in its config folder. The original isn't touched.
+pub fn config_clean_save_as_impl(st: &AppState, instance: &std::path::Path, template: &str, names: &[String], name: &str) -> AppResult<CleanSaved> {
+    clean_dirs(st, instance, Some(template))?; // same checks as cleaning in place
+    let now = store::now_iso();
+    let copy = st.templates.duplicate(template, &now)?;
+    let original = st.templates.scan(template, &now)?;
+    let fallback = format!("{} (cleaned)", original.name);
+    let name = if name.trim().is_empty() { fallback.as_str() } else { name };
+    let done = (|| {
+        let removed = configclean::remove_entries(&st.templates.files_dir(&copy.id)?.join("config"), names)?;
+        let t = st.templates.set_meta(&copy.id, name, &original.description, &now)?;
+        Ok(CleanSaved { template: t, removed })
+    })();
+    if done.is_err() {
+        let _ = st.templates.delete(&copy.id); // don't leave a half-made copy behind
+    }
+    done
+}
+
+#[tauri::command]
+async fn config_clean_save_as(state: St<'_>, instance: String, template: String, names: Vec<String>, name: String) -> AppResult<CleanSaved> {
+    config_clean_save_as_impl(&state, std::path::Path::new(&instance), &template, &names, &name)
+}
+
 #[tauri::command]
 async fn config_clean_pick(app: tauri::AppHandle, state: St<'_>, template: Option<String>) -> AppResult<Option<CleanView>> {
     let Some(fp) = app.dialog().file().set_title("Choose the Prism instance whose mods to check against").blocking_pick_folder() else { return Ok(None) };
@@ -1365,6 +1398,7 @@ pub fn run() {
             config_clean_pick,
             config_clean_plan,
             config_clean_trash,
+            config_clean_save_as,
             plan_add,
             plan_removal,
             entry_versions,
@@ -1464,6 +1498,36 @@ mod payload_files {
         let text = payload::to_file_json(&parent).unwrap();
         let r = import_payloads_impl(&st, &[text]).unwrap();
         assert!(r.notes.iter().any(|n| n.contains("wasn't in the file")), "{:?}", r.notes);
+    }
+}
+
+#[cfg(test)]
+mod config_clean {
+    use super::*;
+
+    #[test]
+    fn a_cleaned_template_can_be_saved_as_a_new_one() {
+        let st = AppState::new(Db::memory());
+        let inst = std::env::temp_dir().join(format!("mm-inst-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(inst.join("minecraft/mods")).unwrap();
+        let now = store::now_iso();
+        let master = st.templates.create("Master configs", "for the whole family", &now).unwrap();
+        for f in ["config/old.toml", "config/gone/a.json", "config/keep.toml", "kubejs/x.js"] {
+            st.templates.write_file(&master.id, f, "x", &now).unwrap();
+        }
+        let r = config_clean_save_as_impl(&st, &inst, &master.id, &["old.toml".into(), "gone".into()], "Master for pack B").unwrap();
+        assert_eq!(r.removed, vec!["old.toml", "gone"]);
+        let files = |t: &templates::TemplateView| { let mut v: Vec<String> = t.files.iter().map(|f| f.path.clone()).collect(); v.sort(); v };
+        assert_eq!(r.template.name, "Master for pack B");
+        assert_eq!(r.template.description, "for the whole family");
+        assert_eq!(files(&r.template), vec!["config/keep.toml", "kubejs/x.js"]);
+        // The master is untouched.
+        assert_eq!(files(&st.templates.scan(&master.id, &now).unwrap()), vec!["config/gone/a.json", "config/keep.toml", "config/old.toml", "kubejs/x.js"]);
+        // A bad name leaves no half-made copy behind.
+        let before = st.templates.list(&now).unwrap().len();
+        assert!(config_clean_save_as_impl(&st, &inst, &master.id, &["../keep.toml".into()], "x").is_err());
+        assert_eq!(st.templates.list(&now).unwrap().len(), before);
+        std::fs::remove_dir_all(&inst).unwrap();
     }
 }
 

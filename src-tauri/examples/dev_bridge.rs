@@ -108,6 +108,13 @@ async fn dispatch(st: &AppState, cmd: &str, a: &Value) -> Result<Value, Value> {
             let dir = test_env_path(&arg::<String>(a, "path")?)?;
             to_val(modscape_manager_lib::config_clean_plan_impl(st, &dir, arg::<Option<String>>(a, "template")?.as_deref()))
         }
+        "config_clean_save_as" => {
+            let inst = std::path::PathBuf::from(arg::<String>(a, "instance")?);
+            if !inst.starts_with(test_env_path("x")?.parent().unwrap()) {
+                return Err(json!({"code": "invalid", "message": "dev bridge: instances must be inside test-env/"}));
+            }
+            to_val(modscape_manager_lib::config_clean_save_as_impl(st, &inst, &arg::<String>(a, "template")?, &arg::<Vec<String>>(a, "names")?, &arg::<String>(a, "name")?))
+        }
         "config_clean_plan" | "config_clean_trash" => {
             let inst = std::path::PathBuf::from(arg::<String>(a, "instance")?);
             let te = test_env_path("x")?;

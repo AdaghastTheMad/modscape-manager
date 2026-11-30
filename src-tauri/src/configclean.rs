@@ -404,6 +404,23 @@ pub fn move_to_trash(config_dir: &Path, names: &[String], trash: &Path) -> AppRe
     Ok(Moved { moved, to: trash.display().to_string() })
 }
 
+/// Deletes `names` (plain entries of `config_dir`) outright. Only for a fresh
+/// copy (the cleaned template saved as a new one), where the original keeps them.
+pub fn remove_entries(config_dir: &Path, names: &[String]) -> AppResult<Vec<String>> {
+    let mut out = Vec::new();
+    for n in names {
+        if n.is_empty() || n.starts_with('.') || n.contains('/') || n.contains('\\') || Path::new(n).components().count() != 1 {
+            return Err(AppError::Invalid(format!("\"{n}\" isn't an entry of the config folder.")));
+        }
+        let p = config_dir.join(n);
+        let meta = std::fs::symlink_metadata(&p).map_err(|_| AppError::Invalid(format!("\"{n}\" is no longer in the config folder.")))?;
+        let r = if meta.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+        r.map_err(|e| AppError::Storage(format!("Couldn't remove \"{n}\": {e}")))?;
+        out.push(n.clone());
+    }
+    Ok(out)
+}
+
 /// The game folder of a Prism instance (or the folder itself), with `mods/` and `config/`.
 pub fn game_dir(dir: &Path) -> Option<PathBuf> {
     ["minecraft", ".minecraft", ""].iter().map(|s| dir.join(s)).find(|p| p.join("mods").is_dir())

@@ -59,6 +59,7 @@
   box-shadow: 0 0 0 2px #100010f0;
   pointer-events: none;
   font-size: 13px; line-height: 1.45;
+  overflow-wrap: anywhere; /* long paths and names wrap inside the box */
 }
 .mc-tooltip__name { color: #fff; font-family: var(--font-pixel); font-size: 15px; }
 .mc-tooltip__line { color: var(--text-dim); }

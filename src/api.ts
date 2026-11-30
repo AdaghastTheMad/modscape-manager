@@ -264,6 +264,9 @@ export const api = {
     const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
     return call<{ moved: string[]; shownTo: string }>("config_clean_trash", { instance, template, names, stamp });
   },
+  /** Saves the cleaned template as a new template without `names`; the original stays as it is. */
+  configCleanSaveAs: (instance: string, template: string, names: string[], name: string) =>
+    call<{ template: Template; removed: string[] }>("config_clean_save_as", { instance, template, names, name }),
   createTemplate: (name: string) => call<Template>("create_template", { name }),
   setTemplateMeta: (id: string, name: string, description: string) => call<Template>("set_template_meta", { id, name, description }),
   duplicateTemplate: (id: string) => call<Template>("duplicate_template", { id }),

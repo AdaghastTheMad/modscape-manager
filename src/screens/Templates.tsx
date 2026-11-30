@@ -254,7 +254,7 @@ function TemplateEditor({ t, uses, onChanged, onDeleted }: { t: Template; uses: 
         <Button onClick={() => guard(async () => { try { onChanged(await api.duplicateTemplate(t.id)); } catch (e) { setError(e as AppError); } })}>Duplicate</Button>
       </div>
       {cleaning && <ConfigCleanerDialog templateId={t.id} onClose={() => setCleaning(false)}
-        onChanged={async () => { const l = await api.listTemplates(); const n = l.find((x) => x.id === t.id); if (n) onChanged(n); }} />}
+        onChanged={async (newId) => { const l = await api.listTemplates(); const n = l.find((x) => x.id === (newId ?? t.id)); if (n) onChanged(n); }} />}
       {confirmDelete && (
         <Modal title="Delete template?" width={460} onClose={() => setConfirmDelete(false)}>
           <div className="stack-lg">
@@ -337,7 +337,7 @@ export function Templates() {
       </Panel>
     </Split>
       {importing && <ImportTemplateDialog onClose={() => setImporting(false)} onDone={(t) => refresh(t.id)} />}
-      {cleaning && <ConfigCleanerDialog onClose={() => setCleaning(false)} onChanged={() => refresh(sel ?? undefined)} />}
+      {cleaning && <ConfigCleanerDialog onClose={() => setCleaning(false)} onChanged={(newId) => refresh(newId ?? sel ?? undefined)} />}
       {prompt}
     </>
   );
