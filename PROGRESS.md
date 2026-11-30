@@ -6,9 +6,9 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 - **Version:** 0.2.0. Public on GitHub, MIT.
 - **Done:** all 14 milestones of version 0.1, plus version 0.2 (M15–M19): pack search, resizable panes, interface zoom, payload groups and multi-payload import/export, the config cleaner, and installers for macOS, Windows and Linux.
-- **Not done yet:** nobody has run the Linux installers (.deb, .AppImage) on a Linux desktop; GitHub builds and checks them on Ubuntu. The Windows installer has only been tried by GitHub's test machine and the friend's PC. The v0.2.0 release is a draft until AdaghastTheMad publishes it.
+- **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has, by AdaghastTheMad). GitHub builds and checks both on Ubuntu. The Windows installer has only been tried by GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Next step:** open the draft v0.2.0 release on GitHub, read the notes, and press **Publish release**.
+- **Next step:** answer the questions about the 0.2.1 plan (dismissing checks and suggestions in bulk).
 
 ## Log
 
@@ -16,9 +16,9 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - M18 and its follow-ups (save a cleaned template as a new one, long paths wrapping in tooltips) approved by AdaghastTheMad.
 - Version is 0.2.0 everywhere. README screenshots are fresh, with a new one for **Clean up configs…**.
 - GitHub now builds the Linux installers too (.deb and .AppImage on Ubuntu 22.04) and checks that they open and find every library they need. The first Linux run caught a real bug: on Linux, a template file edited within a few milliseconds of a rescan could be missed. Fixed; all 100 Rust tests pass on macOS, Windows and Linux.
-- A draft v0.2.0 release holds all four installers (macOS .dmg, Windows .exe, Linux .deb and .AppImage) with release notes.
-- Untested: the Linux installers on a real Linux desktop, and this Windows build on a real PC.
-- Next: AdaghastTheMad publishes the draft release on GitHub.
+- v0.2.0 is published on GitHub with all four installers (macOS .dmg, Windows .exe, Linux .deb and .AppImage) and release notes.
+- Untested: the .AppImage on a real Linux desktop (the 0.1.0 .deb was installed there by AdaghastTheMad), and this Windows build on a real PC.
+- Next: plan 0.2.1, dismissing checks and suggestions in bulk (AdaghastTheMad's suggestion).
 
 ### 2026-11-30 (M18)
 - M17 approved by AdaghastTheMad.
