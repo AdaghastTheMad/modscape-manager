@@ -1,0 +1,91 @@
+# Builds the Linux installers (.deb and .AppImage) on Ubuntu 22.04, so they
+# also run on newer systems (Linux Mint 21 / 22, Ubuntu 22.04 / 24.04).
+# Runs the same checks as scripts/build.sh first: typecheck and the Rust tests.
+# Then checks the AppImage unpacks and its program finds every library it needs.
+#
+# Trigger: push to master, by hand (Actions → Linux build → Run workflow),
+# or a v* tag, which also attaches the installers to that tag's GitHub release.
+name: Linux build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System packages (the same list scripts/setup.sh checks)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config libdbus-1-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install JavaScript packages
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test --quiet
+
+      - name: Build the installers
+        # linuxdeploy is itself an AppImage: extract-and-run needs no FUSE, and
+        # skipping strip avoids its failure on newer ELF sections.
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          NO_STRIP: true
+        run: pnpm tauri build --bundles deb,appimage
+
+      - name: Check the installers
+        run: |
+          set -e
+          deb=$(ls src-tauri/target/release/bundle/deb/*.deb)
+          img=$(ls src-tauri/target/release/bundle/appimage/*.AppImage)
+          dpkg-deb --info "$deb" | sed -n '1,20p'
+          dpkg-deb --contents "$deb" | grep -E 'usr/bin/modscape-manager$'
+          chmod +x "$img"
+          cd "$(mktemp -d)"
+          "$OLDPWD/$img" --appimage-extract >/dev/null
+          bin=squashfs-root/usr/bin/modscape-manager
+          test -x "$bin"
+          if ldd "$bin" | grep 'not found'; then echo "missing libraries"; exit 1; fi
+          echo "AppImage unpacks and links fine"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modscape-manager-linux
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Modscape Manager ${GITHUB_REF_NAME#v}" --notes "See the README."
+          gh release upload "$GITHUB_REF_NAME" src-tauri/target/release/bundle/deb/*.deb src-tauri/target/release/bundle/appimage/*.AppImage --clobber

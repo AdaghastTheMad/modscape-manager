@@ -74,7 +74,7 @@ The first AppImage build has Tauri download its `linuxdeploy` tools into `~/.cac
 ### 4. Install
 
 ```bash
-sudo apt install ./installers/Modpack\ Planner_0.1.0_amd64.deb
+sudo apt install ./installers/Modscape*_amd64.deb
 ```
 
 Modscape Manager then appears in the applications menu under **Accessories / Utility**. To remove it: `sudo apt remove modscape-manager`.
@@ -83,8 +83,12 @@ Or skip installing and run the AppImage:
 
 ```bash
 chmod +x installers/*.AppImage
-./installers/Modpack\ Planner_0.1.0_amd64.AppImage
+./installers/Modscape*_amd64.AppImage
 ```
+
+## Ready-made installers
+
+GitHub also builds the `.deb` and `.AppImage` on every push to `master` ([`.github/workflows/linux.yml`](../.github/workflows/linux.yml), on Ubuntu 22.04 so they run on Mint 21 and 22 too). Releases include them; between releases, download them from the latest *Linux build* run under **Actions** → *Artifacts*.
 
 ## Good to know
 

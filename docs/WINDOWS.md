@@ -30,7 +30,7 @@ Windows installers are built by GitHub Actions on a Windows runner: [`.github/wo
 
 - **Every push to `master`** builds an installer. Download it from the run's *Artifacts* section.
 - **By hand:** Actions → *Windows build* → *Run workflow*.
-- **A release:** push a tag (`git tag v0.1.0 && git push origin v0.1.0`). The installer is attached to that tag's GitHub release.
+- **A release:** push a tag (`git tag v0.2.0 && git push origin v0.2.0`). The installer is attached to that tag's GitHub release.
 
 To build on a Windows PC yourself, install [Rust](https://rustup.rs) (with the MSVC build tools it offers), [Node.js 20+](https://nodejs.org) and pnpm (`corepack enable`), then in the project folder:
 
