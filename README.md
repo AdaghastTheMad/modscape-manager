@@ -199,6 +199,8 @@ Your own reusable `config/`, `kubejs/` and similar folders. They're plain folder
 
 macOS uses ⌘, Linux and Windows use Ctrl. Backspace or Delete removes the selected mod.
 
+**Make it fit your screen:** ⌘/Ctrl + `=` and `−` make the whole interface bigger or smaller (50% to 200%, also in Settings → Interface; ⌘/Ctrl + `0` goes back to 100%). Drag the gap between two panes to resize them; the pane on the other side of the gap shrinks to match, and the rest stay put. Double-click a gap to reset it. Sizes are remembered.
+
 ---
 
 ## What the checks mean

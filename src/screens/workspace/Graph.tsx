@@ -235,7 +235,11 @@ export function Graph({ pack, analysis, filter = "", selectedKey, grouping, onGr
     el.addEventListener("wheel", onWheel, { passive: false, capture: true });
     el.addEventListener("gesturestart", onGestureStart, { passive: false } as AddEventListenerOptions);
     el.addEventListener("gesturechange", onGestureChange, { passive: false } as AddEventListenerOptions);
+    // Redraw when the pane changes size (dragging a pane handle, zoom), not only on window resize.
+    const ro = new ResizeObserver(() => cy.resize());
+    ro.observe(el);
     return () => {
+      ro.disconnect();
       el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
       el.removeEventListener("gesturestart", onGestureStart);
       el.removeEventListener("gesturechange", onGestureChange);

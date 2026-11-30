@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Split } from "../components/Split";
 import { api, type AddPlan, type Analysis, type AppError, type Candidate, type EntryMatches, type Fix, type SearchHit, type Source, type Suggestion } from "../api";
 import { Button, ErrorNotice, Input, Modal, Notice, Select, Tabs } from "../components/kit";
 import { typingIn } from "../hooks";
@@ -584,7 +585,10 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
         <Button size="small" variant="primary" onClick={async () => { await flush(); setExporting(true); }}>Export…</Button>
       </div>
       {error && <div className="row"><div className="grow"><ErrorNotice error={error} /></div><Button size="small" onClick={() => setError(null)}>Dismiss</Button></div>}
-      <div className={`workspace${view === "graph" ? " workspace--graph" : ""}`}>
+      <Split id={view === "graph" ? "workspace-graph" : "workspace"}
+        className={`workspace${view === "graph" ? " workspace--graph" : ""}`}
+        defaults={view === "graph" ? [0.75, 2, 0.9] : [1, 1.2, 1.1]} mins={view === "graph" ? [240, 400, 260] : [260, 300, 280]}
+        labels={["the search pane", "the pack", "the details pane"]}>
         {browseMode === "payloads" ? (
           <PayloadsPane pack={pack} onOpen={(id) => setPayloadDialog({ id })} modeSwitch={
             <Tabs label="Browse" value={browseMode} onChange={setBrowseMode} tabs={[{ id: "mods", label: "Search" }, { id: "payloads", label: "Payloads" }]} />} />
@@ -629,7 +633,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
           onNotes={(k, notes) => update((p) => (p.entries[k] ? { ...p, entries: { ...p.entries, [k]: { ...p.entries[k], notes: notes || undefined } } } : p))}
           onRemove={remove} onPin={pin} onFix={applyFix} onSelect={(k) => setSelection({ kind: "entry", key: k })}
           onToggleLibrary={(k, v) => update((p) => ({ ...p, entries: { ...p.entries, [k]: { ...p.entries[k], libraryOverride: v } } }))} />
-      </div>
+      </Split>
       {scanOpen && <LiveScanDialog pack={pack} onClose={() => setScanOpen(false)} onFix={applyFix} onSelect={(k) => setSelection({ kind: "entry", key: k })} />}
       {snapshotsOpen && (
         <SnapshotsDialog pack={pack} onClose={() => setSnapshotsOpen(false)}

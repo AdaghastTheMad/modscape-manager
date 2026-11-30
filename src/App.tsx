@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { zoomShortcut } from "./zoom";
 import { ShortcutsHelp } from "./components/Shortcuts";
 import { typingIn } from "./hooks";
 import { usePrefs } from "./prefs";
@@ -39,6 +40,12 @@ export default function App() {
     return () => { document.removeEventListener("click", onClick, true); document.removeEventListener("keydown", onKey, true); };
   }, [prefs.clickSound]);
   const go = (s: Screen) => { if (s !== screen) guard(() => setScreen(s)); };
+  useEffect(() => {
+    // Zoom works everywhere, even while typing or in a dialog.
+    const onZoom = (e: KeyboardEvent) => { if (zoomShortcut(e)) { e.preventDefault(); e.stopPropagation(); } };
+    window.addEventListener("keydown", onZoom, true);
+    return () => window.removeEventListener("keydown", onZoom, true);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typingIn(e) || document.querySelector(".mc-modal-backdrop")) return;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Split } from "../components/Split";
 import { unsaved, useUnsavedGuard } from "../unsaved";
 import { api, type AnyVersion, type AppError, type EntryKindT, type Loader, type Payload, type PCandidate, type PChoiceOption, type PItem, type PSlot, type SearchHit } from "../api";
 import { Button, ErrorNotice, Input, ModIcon, Modal, Notice, Panel, Select, SourceBadge } from "../components/kit";
@@ -334,7 +335,8 @@ export function Payloads() {
   const { guard, prompt } = useUnsavedGuard();
   const pick = (id: string) => { if (id !== sel) guard(() => setSel(id)); };
   return (
-    <div className="payloads-screen">
+    <>
+    <Split id="payloads" className="payloads-screen" defaults={[0.6, 1.6]} mins={[240, 420]} labels={["the payload list", "the payload editor"]}>
       <Panel title="Payloads" className="pane" actions={<>
         <Button size="small" onClick={() => guard(async () => { try { const r = await api.importPayload(); if (r) refresh(r.payload.id); } catch (e) { setError(e as AppError); } })}>Import…</Button>
         <Button size="small" variant="primary" onClick={() => guard(async () => { const r = await api.savePayload(newPayload()); refresh(r.payload.id); })}>New</Button>
@@ -363,7 +365,8 @@ export function Payloads() {
             : <div className="empty-state"><p>Pick a payload, or make a new one.</p></div>}
         </div>
       </Panel>
+    </Split>
       {prompt}
-    </div>
+    </>
   );
 }

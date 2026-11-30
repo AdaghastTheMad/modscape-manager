@@ -13,8 +13,10 @@ export interface Prefs {
   backdrop: boolean;
   /** Developer: show the Component kit tab. Off by default. */
   showKit: boolean;
+  /** Whole-interface zoom, 0.5–2 (⌘/Ctrl + = / − / 0). */
+  uiZoom: number;
 }
-const DEFAULTS: Prefs = { syncGrouping: false, clickSound: false, clickSoundLists: false, backdrop: true, showKit: false };
+const DEFAULTS: Prefs = { syncGrouping: false, clickSound: false, clickSoundLists: false, backdrop: true, showKit: false, uiZoom: 1 };
 
 function read(): Prefs {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return DEFAULTS; }
@@ -28,6 +30,7 @@ export const getPrefs = read;
 /** Danger zone: back to the defaults. */
 export function resetPrefs() {
   localStorage.removeItem(KEY);
+  localStorage.removeItem("modscape-manager.splits"); // pane widths (components/Split.tsx)
   listeners.forEach((l) => l(DEFAULTS));
 }
 

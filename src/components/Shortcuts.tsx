@@ -9,6 +9,8 @@ const GROUPS: [string, [React.ReactNode, string][]][] = [
     [k("?"), "Show this list"],
     [k(M, "1"), "Packs / workspace"], [k(M, "2"), "Payloads"], [k(M, "3"), "Templates"], [k(M, "4"), "Settings"],
     [k("Esc"), "Close a dialog"],
+    [<>{k(M, "=")} / {k(M, "−")}</>, "Interface bigger / smaller"], [k(M, "0"), "Interface back to 100%"],
+    [<>Drag a pane gap</>, "Resize panes (double-click resets)"],
   ]],
   ["Workspace", [
     [k("/"), "Search mods to add"],

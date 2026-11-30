@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Split } from "../components/Split";
 import { api, type AppError, type SourceScan, type Template, type TemplateFile } from "../api";
 import { CodeEditor } from "../components/CodeEditor";
 import { Button, ErrorNotice, Input, Modal, Notice, Panel } from "../components/kit";
@@ -197,7 +198,7 @@ function TemplateEditor({ t, uses, onChanged, onDeleted }: { t: Template; uses: 
         Used by {uses.length ? uses.join(", ") : "no packs yet"}. Files live in <code style={{ wordBreak: "break-all" }}>{t.folder}</code>; edit them here or with your own tools. Any change makes a new version, and packs using it are told.
       </p>
       {error && <ErrorNotice error={error} />}
-      <div className="tpl-split">
+      <Split id="template-files" className="tpl-split" defaults={[0.8, 1.4]} mins={[200, 320]} labels={["the file list", "the file editor"]}>
         <div className="stack" style={{ minWidth: 0 }}>
           <div className="row" style={{ gap: 4 }}>
             <input className="mc-input grow" placeholder="Filter files" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter files" />
@@ -242,7 +243,7 @@ function TemplateEditor({ t, uses, onChanged, onDeleted }: { t: Template; uses: 
           {file ? <FileEditor key={file.path} t={t} file={file} state={fileState} onChanged={onChanged} onGone={(n) => { setSel(null); onChanged(n); }} />
             : <div className="empty-state"><p>Pick a file to view or edit it.</p></div>}
         </div>
-      </div>
+      </Split>
       <div className="row">
         <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete template</Button>
         <Button onClick={() => guard(async () => { try { onChanged(await api.duplicateTemplate(t.id)); } catch (e) { setError(e as AppError); } })}>Duplicate</Button>
@@ -288,7 +289,8 @@ export function Templates() {
   const current = list?.find((t) => t.id === sel) ?? null;
   const replace = (t: Template) => { setList((l) => { const has = l?.some((x) => x.id === t.id); return has ? l!.map((x) => (x.id === t.id ? t : x)) : [...(l ?? []), t]; }); if (t.id !== sel) setSel(t.id); };
   return (
-    <div className="payloads-screen">
+    <>
+    <Split id="templates" className="payloads-screen" defaults={[0.6, 1.6]} mins={[240, 420]} labels={["the template list", "the template"]}>
       <Panel title="Override templates" className="pane" actions={<>
         <Button size="small" onClick={() => guard(() => setImporting(true))}>Import…</Button>
         <Button size="small" variant="primary" onClick={() => guard(() => setCreating("New template"))}>New</Button>
@@ -324,8 +326,9 @@ export function Templates() {
             : <div className="empty-state"><p>{list === null ? "Loading templates…" : "Pick a template on the left to edit it, or press New or Import."}</p></div>}
         </div>
       </Panel>
+    </Split>
       {importing && <ImportTemplateDialog onClose={() => setImporting(false)} onDone={(t) => refresh(t.id)} />}
       {prompt}
-    </div>
+    </>
   );
 }

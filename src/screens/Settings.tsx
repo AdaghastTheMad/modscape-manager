@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { applyZoom, MAX_ZOOM, MIN_ZOOM, setZoom, stepZoom } from "../zoom";
+import { IS_MAC } from "../components/Shortcuts";
 import { playClick } from "../sound";
 import { api, type AppError, type KeyStatus, type Loader, type ResetArea, type SearchPage, type Source } from "../api";
 import { Button, Input, Modal, Notice, Panel, Select, Slot, SourceBadge, Tooltip } from "../components/kit";
@@ -139,6 +141,17 @@ function InterfaceSection() {
   const prefs = usePrefs();
   return (
     <Panel title="Interface">
+      <div className="row zoom-row" role="group" aria-label="Interface size">
+        <span>Interface size</span>
+        <Button size="small" aria-label="Smaller" disabled={prefs.uiZoom <= MIN_ZOOM} onClick={() => stepZoom(-1)}>−</Button>
+        <span className="pixel zoom-row__value" aria-live="polite">{Math.round(prefs.uiZoom * 100)}%</span>
+        <Button size="small" aria-label="Bigger" disabled={prefs.uiZoom >= MAX_ZOOM} onClick={() => stepZoom(1)}>+</Button>
+        <Button size="small" disabled={prefs.uiZoom === 1} onClick={() => setZoom(1)}>Reset</Button>
+      </div>
+      <p className="muted" style={{ margin: "6px 0 10px", fontSize: 12 }}>
+        Makes everything bigger or smaller, from 50% to 200%. Shortcuts: <kbd>{IS_MAC ? "⌘" : "Ctrl"}</kbd> <kbd>=</kbd> bigger, <kbd>{IS_MAC ? "⌘" : "Ctrl"}</kbd> <kbd>−</kbd> smaller, <kbd>{IS_MAC ? "⌘" : "Ctrl"}</kbd> <kbd>0</kbd> back to 100%.
+        Pane widths: drag the gap between two panes (double-click it to reset).
+      </p>
       <label className="mc-check">
         <input type="checkbox" checked={prefs.syncGrouping} onChange={(e) => setPref("syncGrouping", e.target.checked)} />
         Keep the list's grouping and the graph's regions in sync
@@ -192,7 +205,7 @@ const AREAS: { id: ResetArea | "prefs"; label: string; what: string }[] = [
   { id: "cache", label: "Cache", what: "saved API answers and icons (they're fetched again as needed)" },
   { id: "scanCache", label: "Live Scan downloads", what: "the mod jars Live Scan downloaded (fetched again on the next scan)" },
   { id: "curseforgeKey", label: "CurseForge key", what: "the key in your system keychain (you can add it again)" },
-  { id: "prefs", label: "Interface settings", what: "the toggles on this page, back to their defaults" },
+  { id: "prefs", label: "Interface settings", what: "the toggles on this page, the interface size and pane widths, back to their defaults" },
 ];
 
 function DangerZone() {
@@ -208,7 +221,7 @@ function DangerZone() {
     try {
       const areas = chosen.map((a) => a.id).filter((id): id is ResetArea => id !== "prefs");
       const lines = areas.length ? await api.resetData(areas) : [];
-      if (chosen.some((a) => a.id === "prefs")) { resetPrefs(); lines.push("Interface settings are back to their defaults."); }
+      if (chosen.some((a) => a.id === "prefs")) { resetPrefs(); void applyZoom(1); lines.push("Interface settings are back to their defaults."); }
       setDone(lines); setConfirm(null); setPicked(new Set()); setTyped("");
     } catch (e) { setError(e as AppError); }
     finally { setBusy(false); }

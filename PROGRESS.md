@@ -8,10 +8,18 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Done:** all 14 milestones in CLAUDE.md, from the skeleton through Live Scan. Tested on macOS and built successfully as a .deb on Linux.
 - **Windows:** an installer exists now (`Modscape Manager_0.1.0_x64-setup.exe`), built by GitHub on a Windows machine with all tests passing. It lives on the `windows` branch, not `master` yet. Not tried on a real Windows PC yet; a friend is about to test it.
 - **Not Done yet:** the .AppImage hasn't been tested on Linux. The Windows build hasn't been run by a person yet. The app can't search the mods inside a pack. New request from private reviews: an "orphan config cleaner" that compares a pack's config folder with its installed mod jars and clears out config files and folders that don't belong to any installed mod.
-- **Version 0.2 in progress:** M15 (tooltips + pack search) is built and waiting for your review. M16–M19 are planned (see CLAUDE.md, Milestones).
-- **Next Step:** open the app from source (`scripts/dev.sh`), press ⌘F in a pack, type a word, and hover a `!` near the right edge of the window.
+- **Version 0.2 in progress:** M15 (tooltips + pack search) is done. M16 (resizable panes + interface zoom) is built and waiting for your review. M17–M19 are planned (see CLAUDE.md, Milestones).
+- **Next Step:** open the app from source (`scripts/dev.sh`), drag the gap between two panes, then press ⌘= twice and ⌘0.
 
 ## Log
+
+### 2026-11-30 (M16)
+- M15 approved by AdaghastTheMad.
+- Panes can be resized: drag the gap between two panes and only those two change, like Finder's columns. It also works with the arrow keys on a focused gap; double-click a gap to reset it. Widths are remembered, separately for list and graph view, and on the Payloads and Templates screens too. The graph redraws to fit while you drag.
+- The whole interface zooms from 50% to 200% with ⌘/Ctrl + = / − / 0, or in Settings → Interface, and the size is remembered. Text-only size is left for a later version, as decided.
+- The workspace now fits the smallest window (960 px) without scrolling sideways.
+- Tested in the browser against the real core with the 150-mod pack. In the desktop app the zoom uses the window's own zoom, which the browser test can't exercise, so that part is untested until you try it in the app.
+- Next: AdaghastTheMad reviews M16; then M17 (payload fallback groups, list ⇄ choice, and selecting several payloads to import or export).
 
 ### 2026-11-30 (M15)
 - The Windows build is now part of `master`; every push builds a Windows installer on GitHub.
