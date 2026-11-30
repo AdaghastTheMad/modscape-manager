@@ -433,6 +433,9 @@ pub struct Analysis {
     pub entries: BTreeMap<String, EntryReport>,
     pub issues: Vec<Issue>,
     pub suggestions: Vec<Suggestion>,
+    /// Suggestions the user dismissed (`pack.dismissed_suggestions`) that would
+    /// otherwise show, so the UI can list them on request.
+    pub hidden_suggestions: Vec<Suggestion>,
     /// True when every entry was checked; the UI only syncs "pulled in by"
     /// links (and offers orphan cleanup) from complete analyses.
     pub complete: bool,
@@ -802,6 +805,7 @@ pub async fn analyze(pack: &Pack, cat: &dyn Catalog, force: bool, now: i64) -> A
 
     // 4. Walk dependencies.
     let mut suggestions: BTreeMap<String, Suggestion> = BTreeMap::new();
+    let mut hidden: BTreeMap<String, Suggestion> = BTreeMap::new();
     let dismissed: HashSet<&String> = pack.dismissed_suggestions.iter().collect();
     let mut seen_incompat: HashSet<(String, String)> = HashSet::new();
     let mut required_by: HashMap<String, Vec<String>> = HashMap::new();
@@ -869,9 +873,9 @@ pub async fn analyze(pack: &Pack, cat: &dyn Catalog, force: bool, now: i64) -> A
                     entries.get_mut(key).unwrap().required.push(link);
                 }
                 DepType::Optional => {
-                    if in_pack.is_none() && !dismissed.contains(&dpid) {
+                    if in_pack.is_none() {
                         let info = infos.get(&dpid);
-                        suggestions
+                        if dismissed.contains(&dpid) { &mut hidden } else { &mut suggestions }
                             .entry(dpid.clone())
                             .or_insert_with(|| Suggestion {
                                 project_id: dpid.clone(),
@@ -1022,7 +1026,7 @@ pub async fn analyze(pack: &Pack, cat: &dyn Catalog, force: bool, now: i64) -> A
     kind_checks(pack, &mut issues);
     datapack_mod_checks(pack, cat, force, &mut issues).await;
     issues.sort_by(|a, b| a.severity.cmp(&b.severity).then(a.message.cmp(&b.message)));
-    Analysis { entries, issues, suggestions: suggestions.into_values().collect(), complete }
+    Analysis { entries, issues, suggestions: suggestions.into_values().collect(), hidden_suggestions: hidden.into_values().collect(), complete }
 }
 
 /// Every file usable with (mc, loader), newest first — for the pin picker.
@@ -1837,6 +1841,7 @@ pub(crate) mod tests {
         pack.dismissed_suggestions.push(f.id("iris"));
         let a = block(analyze(&pack, &f, false, NOW));
         assert!(!a.suggestions.iter().any(|s| s.name.contains("Iris")));
+        assert!(a.hidden_suggestions.iter().any(|s| s.name.contains("Iris")), "listed as hidden instead");
     }
 
     #[test]

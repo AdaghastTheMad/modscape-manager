@@ -15,8 +15,10 @@ export interface Prefs {
   showKit: boolean;
   /** Whole-interface zoom, 0.5–2 (⌘/Ctrl + = / − / 0). */
   uiZoom: number;
+  /** Recheck brings back dismissed checks and suggestions. On by default. */
+  recheckRestores: boolean;
 }
-const DEFAULTS: Prefs = { syncGrouping: false, clickSound: false, clickSoundLists: false, backdrop: true, showKit: false, uiZoom: 1 };
+const DEFAULTS: Prefs = { syncGrouping: false, clickSound: false, clickSoundLists: false, backdrop: true, showKit: false, uiZoom: 1, recheckRestores: true };
 
 function read(): Prefs {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return DEFAULTS; }

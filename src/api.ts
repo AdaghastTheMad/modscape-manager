@@ -95,7 +95,7 @@ export type Fix =
   | { kind: "setKind"; key: string; to: EntryKindT };
 export interface Issue { id: string; severity: Severity; kind: string; entryKey?: string | null; otherKey?: string | null; message: string; fix?: Fix | null }
 export interface Suggestion { projectId: string; name: string; summary: string; iconUrl?: string | null; suggestedBy: string[] }
-export interface Analysis { entries: Record<string, EntryReport>; issues: Issue[]; suggestions: Suggestion[]; complete: boolean }
+export interface Analysis { entries: Record<string, EntryReport>; issues: Issue[]; suggestions: Suggestion[]; hiddenSuggestions?: Suggestion[]; complete: boolean }
 export interface AddPlan {
   rootKey: string; additions: { key: string; entry: PackEntry }[]; links: { key: string; parent: string }[];
   promote?: string | null; idLinks: { key: string; modrinthId?: string | null; curseforgeId?: number | null }[];

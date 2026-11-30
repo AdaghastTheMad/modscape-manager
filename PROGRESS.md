@@ -8,9 +8,17 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Done:** all 14 milestones of version 0.1, plus version 0.2 (M15–M19): pack search, resizable panes, interface zoom, payload groups and multi-payload import/export, the config cleaner, and installers for macOS, Windows and Linux.
 - **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has, by AdaghastTheMad). GitHub builds and checks both on Ubuntu. The Windows installer has only been tried by GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Next step:** answer the questions about the 0.2.1 plan (dismissing checks and suggestions in bulk).
+- **Version 0.2.1 in progress:** M20 (fixing and dismissing checks and suggestions in bulk) is built and waiting for your review.
+- **Next step:** open a pack with several suggestions, tick one, Shift+click another a few rows down, and press **Dismiss selected**.
 
 ## Log
+
+### 2026-11-30 (M20, for 0.2.1)
+- v0.2.0 published by AdaghastTheMad.
+- New: every check and optional-dependency suggestion has a tickbox. Shift+click a second one to tick every row between them. **Fix selected** (or **Remove / Add selected**) applies the ticked fixes together; **Dismiss selected** hides the ticked rows, and **Dismiss all** hides the whole list.
+- Dismissed rows are saved with the pack and can be undone. "N dismissed" under the checks lists them with **Bring back**. The **bring back dismissed** tickbox beside Recheck (on by default) makes Recheck show them all again; untick it to keep them hidden. The export pre-flight still lists every problem.
+- Tested in the browser against the real core on the 52-mod Fabric pack: ranges both ways, dismissing 6 suggestions at once, undo/redo, dismissals surviving a save and reopen, fixing 3 errors at once, bulk remove, and Recheck with the tickbox on and off. All 100 Rust tests pass. Not yet tried in the desktop app.
+- Next: AdaghastTheMad reviews M20; then release 0.2.1.
 
 ### 2026-11-30 (M19, release 0.2.0)
 - M18 and its follow-ups (save a cleaned template as a new one, long paths wrapping in tooltips) approved by AdaghastTheMad.

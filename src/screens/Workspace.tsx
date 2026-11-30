@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Split } from "../components/Split";
 import { api, type AddPlan, type Analysis, type AppError, type Candidate, type EntryMatches, type Fix, type SearchHit, type Source, type Suggestion } from "../api";
 import { Button, ErrorNotice, Input, Modal, Notice, Select, Tabs } from "../components/kit";
@@ -17,7 +17,7 @@ import type { Overview } from "../api";
 import type { PayloadUpdate } from "../api";
 import type { BulkVersionAction, GraphPos } from "./workspace/Graph";
 import type { Grouping } from "../grouping";
-import { usePrefs } from "../prefs";
+import { getPrefs, usePrefs } from "../prefs";
 // Cytoscape is large; load the graph only when it is first opened.
 const Graph = lazy(() => import("./workspace/Graph").then((m) => ({ default: m.Graph })));
 import type { PackView } from "./workspace/PackList";
@@ -147,7 +147,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
     }
   }, []);
   const analysisInputs = pack && JSON.stringify([
-    pack.mcVersion, pack.loader, pack.channelPolicy, pack.dismissedSuggestions, pack.crossCheckDeps,
+    pack.mcVersion, pack.loader, pack.channelPolicy, pack.crossCheckDeps,
     Object.entries(pack.entries).map(([k, e]) => [k, e.ref, e.fileId, e.reason]),
   ]);
   useEffect(() => {
@@ -418,14 +418,16 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
     });
   }, [update]);
 
-  const remove = useCallback(async (key: string) => {
+  const removeMany = useCallback(async (keys0: string[]) => {
     const p = latest.current;
-    if (!p?.entries[key]) return;
+    const keys = keys0.filter((k) => p?.entries[k]);
+    if (!p || !keys.length) return;
     let orphans: string[] = [];
-    try { orphans = await api.planRemoval(p, [key]); } catch { /* no cleanup offer, just remove */ }
-    if (orphans.length) setOrphanPrompt({ keys: [key], orphans, picked: new Set(orphans) });
-    else removeKeys([key]);
+    try { orphans = (await api.planRemoval(p, keys)).filter((k) => !keys.includes(k)); } catch { /* no cleanup offer, just remove */ }
+    if (orphans.length) setOrphanPrompt({ keys, orphans, picked: new Set(orphans) });
+    else removeKeys(keys);
   }, [removeKeys]);
+  const remove = useCallback((key: string) => removeMany([key]), [removeMany]);
   useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 10000); return () => clearTimeout(t); }, [undo]);
 
   // ---- sites: per-mod source, pack preference, linking copies
@@ -511,9 +513,55 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
       }
     }
   }, [addProject, remove, pin, useSource, update]);
-  const dismiss = useCallback((s: Suggestion) => {
-    update((p) => (p.dismissedSuggestions.includes(s.projectId) ? p : { ...p, dismissedSuggestions: [...p.dismissedSuggestions, s.projectId] }));
+  /** Several fixes at once: removals go through one orphan check, the rest one after another. */
+  const fixMany = useCallback(async (fixes: Fix[]) => {
+    const removals = fixes.flatMap((f) => (f.kind === "remove" ? [f.key] : []));
+    for (const f of fixes) {
+      if (f.kind === "remove") continue;
+      if (f.kind === "addProject") await addProject(f.projectId, f.pinVersion, undefined, f.forKey);
+      else applyFix(f);
+    }
+    if (removals.length) await removeMany(removals);
+  }, [addProject, applyFix, removeMany]);
+
+  // ---- dismissing checks and suggestions (saved with the pack; Recheck can bring them back)
+  const dismissedIssues = useMemo(() => new Set(pack?.dismissedIssues ?? []), [pack?.dismissedIssues]);
+  const dismissedSugg = useMemo(() => new Set(pack?.dismissedSuggestions ?? []), [pack?.dismissedSuggestions]);
+  const shown = useMemo<Analysis | null>(() => {
+    if (!analysis) return null;
+    const all = [...analysis.suggestions, ...(analysis.hiddenSuggestions ?? [])];
+    return {
+      ...analysis,
+      issues: dismissedIssues.size ? analysis.issues.filter((i) => !dismissedIssues.has(i.id)) : analysis.issues,
+      suggestions: all.filter((x) => !dismissedSugg.has(x.projectId)),
+      hiddenSuggestions: all.filter((x) => dismissedSugg.has(x.projectId)),
+    };
+  }, [analysis, dismissedIssues, dismissedSugg]);
+  const hiddenIssues = useMemo(() => analysis?.issues.filter((i) => dismissedIssues.has(i.id)) ?? [], [analysis, dismissedIssues]);
+  const dismissIssues = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    update((p) => ({ ...p, dismissedIssues: [...new Set([...(p.dismissedIssues ?? []), ...ids])] }),
+      { label: ids.length === 1 ? "dismiss a check" : `dismiss ${ids.length} checks` });
   }, [update]);
+  const restoreIssues = useCallback((ids: string[]) => {
+    update((p) => ({ ...p, dismissedIssues: (p.dismissedIssues ?? []).filter((x) => !ids.includes(x)) }), { label: "bring back dismissed checks" });
+  }, [update]);
+  const dismissSuggestions = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    update((p) => ({ ...p, dismissedSuggestions: [...new Set([...p.dismissedSuggestions, ...ids])] }),
+      { label: ids.length === 1 ? "dismiss a suggestion" : `dismiss ${ids.length} suggestions` });
+  }, [update]);
+  const dismiss = useCallback((s: Suggestion) => dismissSuggestions([s.projectId]), [dismissSuggestions]);
+  const restoreSuggestions = useCallback((ids: string[]) => {
+    update((p) => ({ ...p, dismissedSuggestions: p.dismissedSuggestions.filter((x) => !ids.includes(x)) }), { label: "bring back dismissed suggestions" });
+  }, [update]);
+  const recheck = useCallback(() => {
+    const p = latest.current;
+    if (p && getPrefs().recheckRestores && ((p.dismissedIssues?.length ?? 0) || p.dismissedSuggestions.length)) {
+      update((cur) => ({ ...cur, dismissedIssues: [], dismissedSuggestions: [] }), { label: "bring back dismissed checks" });
+    }
+    runAnalysis(true);
+  }, [update, runAnalysis]);
 
   // ---- keyboard: "/" focuses search; Delete/Backspace removes the selected entry
   useEffect(() => {
@@ -595,7 +643,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
         ) : <Browse pack={pack} onAdd={addHit} modeSwitch={
           <Tabs label="Browse" value={browseMode} onChange={setBrowseMode} tabs={[{ id: "mods", label: "Search" }, { id: "payloads", label: "Payloads" }]} />} searchRef={searchRef} pending={pending} selectedId={selection?.kind === "hit" ? selection.hit.id : undefined}
           onSelect={(h) => { const k = findHit(pack, h); setSelection(k ? { kind: "entry", key: k } : { kind: "hit", hit: h }); }} />}
-        <PackList pack={pack} analysis={analysis} analyzing={analyzing} undo={undo} notice={noticeEl}
+        <PackList pack={pack} analysis={shown} analyzing={analyzing} undo={undo} notice={noticeEl}
           onDropPayload={(id) => setPayloadDialog({ id })} onDropHit={(h) => addHit(h)}
           onSaveAsPayload={() => { setSavePayloadName(`${pack.name} mods`); setSavePayloadKeys(Object.keys(pack.entries)); }}
           updates={updates.length > 0 && (
@@ -610,7 +658,9 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
           )}
           selectedKey={selection?.kind === "entry" ? selection.key : undefined}
           onSelect={(k) => setSelection({ kind: "entry", key: k })} onRemove={remove} onFix={applyFix}
-          onRecheck={() => runAnalysis(true)} onSuggest={addMany} onDismiss={dismiss} adding={batchAdding}
+          onRecheck={recheck} onSuggest={addMany} onDismiss={dismiss} adding={batchAdding}
+          hiddenIssues={hiddenIssues} onDismissIssues={dismissIssues} onRestoreIssues={restoreIssues} onFixMany={fixMany}
+          onDismissSuggestions={dismissSuggestions} onRestoreSuggestions={restoreSuggestions}
           onMatchAll={matchAll} matching={matching}
           onCrossCheck={(v) => update((p) => ({ ...p, crossCheckDeps: v }))}
           overrides={<Overrides pack={pack} overview={overview} error={overviewError} onUpdate={update} onSelect={(k) => setSelection({ kind: "entry", key: k })} />}
@@ -619,7 +669,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
           filter={packFilter} onFilter={setPackFilter} filterRef={filterRef}
           view={view} onView={setView} grouping={listGrouping} onGrouping={setGrouping("list")}
           graph={view === "graph" && (
-            <Suspense fallback={<p className="muted">Loading graph…</p>}><Graph pack={pack} analysis={analysis} filter={packFilter} selectedKey={selection?.kind === "entry" ? selection.key : undefined}
+            <Suspense fallback={<p className="muted">Loading graph…</p>}><Graph pack={pack} analysis={shown} filter={packFilter} selectedKey={selection?.kind === "entry" ? selection.key : undefined}
               grouping={graphGrouping} onGrouping={setGrouping("graph")} onBulkVersions={bulkVersions} onBulkTag={bulkTag}
               onSelect={(k) => setSelection(k ? { kind: "entry", key: k } : null)} onOpen={(k) => setSelection({ kind: "entry", key: k })}
               onRemove={remove} onTogglePin={togglePin} onTag={(k) => { setSelection({ kind: "entry", key: k }); setTagFocus((n) => n + 1); }}
@@ -627,7 +677,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
               onDropPayload={(id) => setPayloadDialog({ id })}
               onSaveAsPayload={(keys) => { setSavePayloadName("New payload"); setSavePayloadKeys(keys); }} /></Suspense>
           )} />
-        <Details pack={pack} analysis={analysis} selection={selection} onAdd={addHit} onAddProject={(id, pv, forKey) => addProject(id, pv, undefined, forKey)}
+        <Details pack={pack} analysis={shown} selection={selection} onAdd={addHit} onAddProject={(id, pv, forKey) => addProject(id, pv, undefined, forKey)}
           onUseSource={useSource} onLink={link} onUnlink={unlink} tagFocus={tagFocus}
           onTags={(k, tags) => update((p) => (p.entries[k] ? { ...p, entries: { ...p.entries, [k]: { ...p.entries[k], tags } } } : p))}
           onNotes={(k, notes) => update((p) => (p.entries[k] ? { ...p, entries: { ...p.entries, [k]: { ...p.entries[k], notes: notes || undefined } } } : p))}
@@ -709,7 +759,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
       {orphanPrompt && (
         <Modal title="Remove unneeded dependencies too?" width={520} onClose={() => setOrphanPrompt(null)}>
           <div className="stack-lg">
-            <p>Removing <strong>{entryName(pack, orphanPrompt.keys[0])}</strong> leaves {orphanPrompt.orphans.length === 1 ? "this dependency" : "these dependencies"} with nothing in the pack that needs {orphanPrompt.orphans.length === 1 ? "it" : "them"}:</p>
+            <p>Removing <strong>{entryName(pack, orphanPrompt.keys[0])}</strong>{orphanPrompt.keys.length > 1 ? ` and ${orphanPrompt.keys.length - 1} more` : ""} leaves {orphanPrompt.orphans.length === 1 ? "this dependency" : "these dependencies"} with nothing in the pack that needs {orphanPrompt.orphans.length === 1 ? "it" : "them"}:</p>
             <ul className="dep-list">
               {orphanPrompt.orphans.map((k) => (
                 <li key={k}>
@@ -727,7 +777,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
             <div className="row" style={{ justifyContent: "flex-end" }}>
               <Button onClick={() => { removeKeys(orphanPrompt.keys); setOrphanPrompt(null); }}>Keep them</Button>
               <Button variant="danger" autoFocus onClick={() => { removeKeys([...orphanPrompt.keys, ...orphanPrompt.picked]); setOrphanPrompt(null); }}>
-                Remove {orphanPrompt.picked.size ? `${orphanPrompt.picked.size + 1} mods` : "just this one"}
+                Remove {orphanPrompt.picked.size || orphanPrompt.keys.length > 1 ? `${orphanPrompt.picked.size + orphanPrompt.keys.length} mods` : "just this one"}
               </Button>
             </div>
           </div>

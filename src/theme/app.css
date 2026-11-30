@@ -56,7 +56,8 @@
 .checks--error { border-left: 4px solid var(--redstone); }
 .checks--warning { border-left: 4px solid var(--gold); }
 .checks--ok { border-left: 4px solid var(--emerald); }
-.checks__head { flex-wrap: nowrap; }
+.checks__head { flex-wrap: wrap; row-gap: 4px; }
+.checks__actions { flex-wrap: nowrap; gap: 6px; margin-left: auto; }
 .checks__toggle { all: unset; cursor: pointer; font-size: 13px; }
 .checks__toggle:focus-visible { outline: 2px solid var(--diamond); outline-offset: 2px; }
 .checks--error .checks__toggle .pixel { color: var(--redstone); }
@@ -72,6 +73,10 @@
 .issue__msg:hover { text-decoration: underline; }
 .issue__msg:focus-visible { outline: 2px solid var(--diamond); }
 .suggestions { margin-top: 4px; border-top: 1px solid #000; padding-top: 4px; }
+.checks__restore { font-size: 11px; color: var(--text-dim); white-space: nowrap; gap: 4px; }
+.checks__bulk { gap: 6px; margin: 4px 0 2px; flex-wrap: wrap; align-items: center; }
+.tickable { cursor: pointer; user-select: none; }
+.issue-list--hidden .issue { opacity: 0.75; }
 .sev-badge { font-family: var(--font-pixel); width: 20px; height: 20px; display: inline-grid; place-items: center; border: 2px solid; font-size: 12px; flex: none; }
 .sev-badge--error { color: var(--redstone); background: #2a1414; }
 .sev-badge--warning { color: var(--gold); background: #2a2410; }

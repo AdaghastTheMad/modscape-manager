@@ -62,6 +62,8 @@ export interface Pack {
   appliedTemplates: AppliedTemplate[];
   snapshots: unknown[];
   dismissedSuggestions: string[];
+  /** Checks (issue ids) the user dismissed; hidden in the workspace, never in the export pre-flight. */
+  dismissedIssues?: string[];
   /** Also check CurseForge copies' required deps (extra API calls; off by default). */
   crossCheckDeps?: boolean;
   createdAt: string;

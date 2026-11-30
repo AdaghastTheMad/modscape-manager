@@ -73,7 +73,7 @@ Three panes: **Browse** on the left, **the pack** in the middle (as a list, a gr
 | 1 | **Content type** | Mods, resource packs, shaders or datapacks. Each has its own categories; hints explain where the files go. |
 | 2 | **Search** | Both sites at once, already filtered to the pack's version and loader. `/` jumps here, ↑↓ move, Enter adds. Hover a result for a summary card; click it to preview in Details. |
 | 3 | **Search / Payloads** | Switch the left pane to your payloads to drop a whole bundle in. |
-| 4 | **Checks** | Re-run on every change. Errors, then warnings, then notes, each with a fix when there is one. Optional dependencies show up as suggestions you can tick and add. |
+| 4 | **Checks** | Re-run on every change. Errors, then warnings, then notes, each with a fix when there is one. Optional dependencies show up as suggestions you can tick and add. Tick several rows (Shift+click for a range) to fix or dismiss them together; see [Working through many checks at once](#working-through-many-checks-at-once). |
 | 5 | **List · Graph · Overrides** | Three views of the same pack. `G` flips between list and graph. |
 | 6 | **Groups** | Group by category, by your first tag, or by *pulled in by*. Resource packs, shaders and datapacks always get their own groups; libraries sit dimmed at the bottom. **Find in this pack** (⌘F / Ctrl+F) narrows the list by name, tag, note or category, and dims everything else in the graph; Esc clears it. |
 | 7 | **Details** | Everything about one mod: its file (pin a version or let it float to the newest), what it requires and what requires it, tags and notes, and its copies on each site. If matching misses an obvious copy, **Search CurseForge yourself…** links it by hand; the app remembers the link for every pack. |
@@ -234,6 +234,15 @@ macOS uses ⌘, Linux and Windows use Ctrl. Backspace or Delete removes the sele
 | **Made for another version** | A resource pack or shader has no build marked for your version; the newest one is used. Usually fine. | – |
 | **Distribution blocked** | A CurseForge author blocks third-party downloads; the launcher will ask you to download it by hand. | Use Modrinth (when linked). |
 | **Unneeded dependency** | Nothing needs this library any more. | Remove it. |
+
+### Working through many checks at once
+
+Every check and every optional-dependency suggestion has a tickbox. Shift+click a second tickbox to tick (or untick) every row between the two. With rows ticked:
+
+- **Fix selected** applies each ticked check's fix in one go (it reads **Remove selected** or **Add selected** when the fixes are all of that kind). Removing several mods asks once about the dependencies they leave unused.
+- **Dismiss selected** hides the ticked rows. With nothing ticked, **Dismiss all** hides the whole list.
+
+Dismissed rows are saved with the pack and can be undone. The **N dismissed** line under the checks lists them, with **Bring back** for each and **Bring back all**. While **bring back dismissed** (next to *Recheck*) is ticked, Recheck shows every dismissed row again; untick it to keep them hidden through rechecks. Dismissing only hides a row in the workspace: the export pre-flight still lists every problem.
 
 ## Export formats
 
