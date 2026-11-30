@@ -11,7 +11,8 @@ const GROUPS: [string, [React.ReactNode, string][]][] = [
     [k("Esc"), "Close a dialog"],
   ]],
   ["Workspace", [
-    [k("/"), "Search mods"],
+    [k("/"), "Search mods to add"],
+    [k(M, "F"), "Find in this pack (Esc clears)"],
     [<>{k("↑")}{k("↓")}</>, "Move through search results"],
     [k("Enter"), "Add the highlighted result"],
     [IS_MAC ? <>{k("⌫")} or {k("Del")}</> : k("Del"), "Remove the selected mod"],

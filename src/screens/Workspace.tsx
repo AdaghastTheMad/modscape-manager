@@ -61,6 +61,9 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
   useEffect(() => { if (prefs.syncGrouping) setGraphGrouping(listGrouping); }, [prefs.syncGrouping]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tagFocus, setTagFocus] = useState(0);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  // Pack filter: narrows the list, dims the rest in the graph. Per pack, not saved.
+  const [packFilter, setPackFilter] = useState("");
+  const filterRef = useRef<HTMLInputElement | null>(null);
   const dirty = useRef(false);
   const latest = useRef<Pack | null>(null);
   const analysisRun = useRef(0);
@@ -514,6 +517,13 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
   // ---- keyboard: "/" focuses search; Delete/Backspace removes the selected entry
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // ⌘F / Ctrl+F: find in this pack (works while typing elsewhere too).
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "f" || e.key === "F") && !document.querySelector(".mc-modal-backdrop")) {
+        e.preventDefault(); uiClick();
+        if (view === "overrides") setView("list");
+        requestAnimationFrame(() => { filterRef.current?.focus(); filterRef.current?.select(); });
+        return;
+      }
       if (typingIn(e) || orphanPrompt || document.querySelector(".mc-modal-backdrop")) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && !e.altKey && (e.key === "z" || e.key === "Z")) { e.preventDefault(); uiClick(); step(e.shiftKey ? "redo" : "undo"); return; }
@@ -528,7 +538,7 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selection, remove, orphanPrompt, step, flush]);
+  }, [selection, remove, orphanPrompt, step, flush, view]);
 
   if (error && !pack) return <ErrorNotice error={error} />;
   if (!pack) return <p className="muted">Opening pack…</p>;
@@ -602,9 +612,10 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
           overrides={<Overrides pack={pack} overview={overview} error={overviewError} onUpdate={update} onSelect={(k) => setSelection({ kind: "entry", key: k })} />}
           overrideAlerts={(overview?.updates.length ?? 0) + (overview?.missing.length ?? 0)}
           onLiveScan={async () => { await flush(); setScanOpen(true); }}
+          filter={packFilter} onFilter={setPackFilter} filterRef={filterRef}
           view={view} onView={setView} grouping={listGrouping} onGrouping={setGrouping("list")}
           graph={view === "graph" && (
-            <Suspense fallback={<p className="muted">Loading graph…</p>}><Graph pack={pack} analysis={analysis} selectedKey={selection?.kind === "entry" ? selection.key : undefined}
+            <Suspense fallback={<p className="muted">Loading graph…</p>}><Graph pack={pack} analysis={analysis} filter={packFilter} selectedKey={selection?.kind === "entry" ? selection.key : undefined}
               grouping={graphGrouping} onGrouping={setGrouping("graph")} onBulkVersions={bulkVersions} onBulkTag={bulkTag}
               onSelect={(k) => setSelection(k ? { kind: "entry", key: k } : null)} onOpen={(k) => setSelection({ kind: "entry", key: k })}
               onRemove={remove} onTogglePin={togglePin} onTag={(k) => { setSelection({ kind: "entry", key: k }); setTagFocus((n) => n + 1); }}

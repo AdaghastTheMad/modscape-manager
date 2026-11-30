@@ -4,7 +4,8 @@ import type { Analysis, Fix, Issue, SearchHit, Severity, Suggestion } from "../.
 import { Button, ModIcon, Notice, Panel, Select, SourceBadge, Tabs, Tooltip } from "../../components/kit";
 import { SuggestionPicker } from "./Suggestions";
 import { GROUPINGS, groupKey, groupRank, groupTitle, isLibraryGroup, type Grouping } from "../../grouping";
-import { entryName, isLibrary, prettyCategory, type Pack, type PackEntry } from "../../model";
+import { entryMatches, entryName, isLibrary, prettyCategory, type Pack, type PackEntry } from "../../model";
+import { IS_MAC } from "../../components/Shortcuts";
 
 
 const SEV_ICON: Record<Severity, string> = { error: "✖", warning: "!", info: "i" };
@@ -85,7 +86,7 @@ function Checks({ pack, analysis, analyzing, onFix, onSelect, onRecheck, suggest
 
 export type PackView = "list" | "graph" | "overrides";
 
-export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onRemove, undo, notice, onFix, onRecheck, onSuggest, onDismiss, onMatchAll, matching, adding, onCrossCheck, view, onView, graph, grouping, onGrouping, onDropPayload, onDropHit, onSaveAsPayload, updates, overrides, overrideAlerts, onLiveScan }: {
+export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onRemove, undo, notice, onFix, onRecheck, onSuggest, onDismiss, onMatchAll, matching, adding, onCrossCheck, view, onView, graph, grouping, onGrouping, onDropPayload, onDropHit, onSaveAsPayload, updates, overrides, overrideAlerts, onLiveScan, filter, onFilter, filterRef }: {
   pack: Pack; analysis: Analysis | null; analyzing: boolean; selectedKey?: string; onSelect: (k: string) => void; onRemove: (k: string) => void;
   undo: { label: string; run: () => void } | null; notice: React.ReactNode; onFix: (f: Fix) => void; onRecheck: () => void;
   onSuggest: (ids: string[]) => void; onDismiss: (s: Suggestion) => void; onMatchAll: () => void; matching: boolean; adding: boolean;
@@ -93,6 +94,8 @@ export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onR
   view: PackView; onView: (v: PackView) => void; graph: React.ReactNode;
   grouping: Grouping; onGrouping: (g: Grouping) => void;
   onDropPayload: (id: string) => void; onDropHit: (h: SearchHit) => void; onSaveAsPayload: () => void; updates: React.ReactNode; overrides: React.ReactNode; overrideAlerts: number; onLiveScan: () => void;
+  /** The pack filter (shared with the graph, which dims mods that don't match). */
+  filter: string; onFilter: (q: string) => void; filterRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const by = grouping;
   const issuesByEntry = useMemo(() => {
@@ -108,13 +111,15 @@ export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onR
   const groups = useMemo(() => {
     const m = new Map<string, [string, PackEntry][]>();
     for (const [k, e] of Object.entries(pack.entries)) {
+      if (!entryMatches(e, filter)) continue;
       const g = groupKey(e, by, pack);
       m.set(g, [...(m.get(g) ?? []), [k, e]]);
     }
     for (const list of m.values()) list.sort((a, b) => a[1].display.name.localeCompare(b[1].display.name));
     // "Added by you" first; libraries, unneeded and untagged last.
     return [...m.entries()].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
-  }, [pack, by]);
+  }, [pack, by, filter]);
+  const shown = groups.reduce((n, [, list]) => n + list.length, 0);
   const count = Object.keys(pack.entries).length;
   const deps = Object.values(pack.entries).filter((e) => e.reason === "dependency").length;
   const all = Object.values(pack.entries);
@@ -158,12 +163,23 @@ export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onR
             </Select>
           </div>
         )}
+        {count > 0 && view !== "overrides" && (
+          <div className="row pack-filter">
+            <input ref={filterRef} className="mc-input grow" type="search" value={filter} placeholder={`Find in this pack (${IS_MAC ? "⌘F" : "Ctrl+F"})`}
+              aria-label="Find in this pack: name, tag, note or category"
+              onChange={(e) => onFilter(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (filter) onFilter(""); else e.currentTarget.blur(); } }} />
+            {filter && <span className="muted" style={{ fontSize: 12 }} aria-live="polite">{shown} of {count}</span>}
+          </div>
+        )}
       </div>
       {view === "graph" ? graph : view === "overrides" ? overrides : <div className="pane__body stack"
         onDragOver={acceptDrag}
         onDrop={(e) => { const d = dragged(e); endDrag(); if (!d) return; e.preventDefault(); if (d.kind === "payload") onDropPayload(d.id); else onDropHit(d.hit); }}>
         {count === 0 ? (
           <div className="empty-state"><div><div className="pixel">This pack is empty</div><p>Drop a payload or a mod here, or search on the left and press + (or Enter). Dependencies come along automatically.</p></div></div>
+        ) : shown === 0 ? (
+          <div className="empty-state"><div><div className="pixel">Nothing matches “{filter}”</div><p>The filter looks at names, tags, notes and categories.</p><Button size="small" onClick={() => onFilter("")}>Clear the filter</Button></div></div>
         ) : groups.map(([g, list]) => (
           <section key={g} className={isLibraryGroup(g) ? "group group--lib" : "group"}>
             <h3 className="group__title">{groupTitle(g, by)} <span className="muted">({list.length})</span></h3>

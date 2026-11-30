@@ -1,12 +1,12 @@
 import cytoscape, { type Core, type ElementDefinition, type NodeSingular } from "cytoscape";
 import { acceptDrag, dragged, endDrag } from "../../dnd";
 import fcose from "cytoscape-fcose";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Analysis, SearchHit } from "../../api";
 import { Button, Select } from "../../components/kit";
 import { colourKey, GROUPINGS, groupKey, groupRank, groupTitle, type Grouping } from "../../grouping";
 import { loadIconUrl } from "../../hooks";
-import { isLibrary, type Pack } from "../../model";
+import { entryMatches, isLibrary, type Pack } from "../../model";
 
 cytoscape.use(fcose);
 
@@ -38,8 +38,10 @@ interface Menu { key: string; x: number; y: number }
 
 export type BulkVersionAction = "pin" | "float";
 
-export function Graph({ pack, analysis, selectedKey, grouping, onGrouping, onSelect, onOpen, onRemove, onTogglePin, onTag, onPositions, onDropHit, onBulkVersions, onBulkTag, onDropPayload, onSaveAsPayload }: {
+export function Graph({ pack, analysis, filter = "", selectedKey, grouping, onGrouping, onSelect, onOpen, onRemove, onTogglePin, onTag, onPositions, onDropHit, onBulkVersions, onBulkTag, onDropPayload, onSaveAsPayload }: {
   pack: Pack; analysis: Analysis | null; selectedKey?: string;
+  /** The pack filter: mods that don't match are dimmed. */
+  filter?: string;
   grouping: Grouping; onGrouping: (g: Grouping) => void;
   onSelect: (k: string | null) => void; onOpen: (k: string) => void; onRemove: (k: string) => void;
   /** Pin/float the mod's file version. */
@@ -58,6 +60,16 @@ export function Graph({ pack, analysis, selectedKey, grouping, onGrouping, onSel
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [only, setOnly] = useState("");
   const [menu, setMenu] = useState<Menu | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  // Keep the right-click menu inside the graph pane (it opens at the cursor).
+  useLayoutEffect(() => {
+    const m = menuRef.current, wrap = m?.parentElement;
+    if (!m || !wrap || !menu) return;
+    const w = wrap.getBoundingClientRect(), r = m.getBoundingClientRect();
+    const left = Math.max(4, Math.min(menu.x + 8, w.width - r.width - 4));
+    const top = Math.max(4, Math.min(menu.y + 40, w.height - r.height - 4));
+    m.style.left = `${left}px`; m.style.top = `${top}px`;
+  }, [menu]);
   const [multi, setMulti] = useState<string[]>([]);
   const [bulkTag, setBulkTag] = useState("");
   const cb = useRef({ onSelect, onOpen, onPositions });
@@ -157,6 +169,7 @@ export function Graph({ pack, analysis, selectedKey, grouping, onGrouping, onSel
         { selector: "node.mod:selected", style: { "border-color": "#5000ff", "border-width": 6 } },
         { selector: ".faded", style: { opacity: 0.1 } },
         { selector: ".chain", style: { opacity: 1 } },
+        { selector: ".nomatch", style: { opacity: 0.15 } },
         { selector: ".hidden", style: { display: "none" } },
       ],
     });
@@ -313,6 +326,19 @@ export function Graph({ pack, analysis, selectedKey, grouping, onGrouping, onSel
     });
   }, [hideLibs, onlyProblems, only, elements]);
 
+  // ---- pack filter: dim the mods that don't match (and their edges)
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    cy.batch(() => {
+      cy.elements().removeClass("nomatch");
+      if (!filter.trim()) return;
+      const out = cy.nodes("node.mod").filter((n) => { const e = pack.entries[n.id()]; return !e || !entryMatches(e, filter); });
+      out.addClass("nomatch");
+      out.connectedEdges().addClass("nomatch");
+    });
+  }, [filter, elements, pack]);
+
   // ---- selection from outside (list, details) + chain highlight for a single mod
   useEffect(() => {
     const cy = cyRef.current;
@@ -437,7 +463,7 @@ export function Graph({ pack, analysis, selectedKey, grouping, onGrouping, onSel
         <span>dashed border = pinned · bigger = more dependents · Shift-drag or ⌘/Ctrl-click to select several · pinch to zoom</span>
       </div>
       {menu && menuEntry && (
-        <div className="graph-menu mc-panel" style={{ left: menu.x + 8, top: menu.y + 40 }} role="menu" onMouseLeave={() => setMenu(null)}>
+        <div ref={menuRef} className="graph-menu mc-panel" style={{ left: menu.x + 8, top: menu.y + 40 }} role="menu" onMouseLeave={() => setMenu(null)}>
           <div className="pixel" style={{ marginBottom: 4 }}>{menuEntry.display.name}</div>
           <button role="menuitem" onClick={() => { onOpen(menu.key); setMenu(null); }}>Details</button>
           <button role="menuitem" onClick={() => { onTogglePin(menu.key); setMenu(null); }}>{menuEntry.fileId ? "Float to newest version" : "Pin current version"}</button>

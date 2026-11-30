@@ -8,10 +8,17 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Done:** all 14 milestones in CLAUDE.md, from the skeleton through Live Scan. Tested on macOS and built successfully as a .deb on Linux.
 - **Windows:** an installer exists now (`Modscape Manager_0.1.0_x64-setup.exe`), built by GitHub on a Windows machine with all tests passing. It lives on the `windows` branch, not `master` yet. Not tried on a real Windows PC yet; a friend is about to test it.
 - **Not Done yet:** the .AppImage hasn't been tested on Linux. The Windows build hasn't been run by a person yet. The app can't search the mods inside a pack. New request from private reviews: an "orphan config cleaner" that compares a pack's config folder with its installed mod jars and clears out config files and folders that don't belong to any installed mod.
-- **Planned (0.2):** see the 2026-11-30 log entry.
-- **Next Step:** read the README as a stranger would and list every place you'd get stuck or stop reading. That list is the start of the traction plan. Meanwhile, send the Windows installer to your friend for testing.
+- **Version 0.2 in progress:** M15 (tooltips + pack search) is built and waiting for your review. M16–M19 are planned (see CLAUDE.md, Milestones).
+- **Next Step:** open the app from source (`scripts/dev.sh`), press ⌘F in a pack, type a word, and hover a `!` near the right edge of the window.
 
 ## Log
+
+### 2026-11-30 (M15)
+- The Windows build is now part of `master`; every push builds a Windows installer on GitHub.
+- Tooltips float above everything and always stay inside the window: they flip to the other side when there's no room, so the window no longer scrolls sideways. The graph's right-click menu stays inside the graph too.
+- New "Find in this pack" box above the mod list (⌘F / Ctrl+F). It filters the list by name, tag, note or category, shows "11 of 150", and dims everything else in the graph. Esc clears it.
+- Tested in the browser against the real app core with the 150-mod test pack, at normal and smallest window sizes. Not yet tried in the built desktop app.
+- Next: AdaghastTheMad reviews M15; then M16 (resizable panes and whole-interface zoom).
 
 ### 2026-11-30
 - Planned version 0.2 from beta-tester feedback (no app changes). In order: tooltips that stay on screen and a search box for the pack's own mods; resizable side panes, plus zoom for the whole interface and for text alone; payload fallbacks that can be a pair of mods, and turning a fallback list into a choice (and back); the orphan config cleaner. The Windows branch gets merged into master first.

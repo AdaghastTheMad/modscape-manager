@@ -75,7 +75,7 @@ Three panes: **Browse** on the left, **the pack** in the middle (as a list, a gr
 | 3 | **Search / Payloads** | Switch the left pane to your payloads to drop a whole bundle in. |
 | 4 | **Checks** | Re-run on every change. Errors, then warnings, then notes, each with a fix when there is one. Optional dependencies show up as suggestions you can tick and add. |
 | 5 | **List · Graph · Overrides** | Three views of the same pack. `G` flips between list and graph. |
-| 6 | **Groups** | Group by category, by your first tag, or by *pulled in by*. Resource packs, shaders and datapacks always get their own groups; libraries sit dimmed at the bottom. |
+| 6 | **Groups** | Group by category, by your first tag, or by *pulled in by*. Resource packs, shaders and datapacks always get their own groups; libraries sit dimmed at the bottom. **Find in this pack** (⌘F / Ctrl+F) narrows the list by name, tag, note or category, and dims everything else in the graph; Esc clears it. |
 | 7 | **Details** | Everything about one mod: its file (pin a version or let it float to the newest), what it requires and what requires it, tags and notes, and its copies on each site. If matching misses an obvious copy, **Search CurseForge yourself…** links it by hand; the app remembers the link for every pack. |
 | 8 | **Undo / Redo** | Every change is undoable (⌘Z / ⇧⌘Z); the button says what it will undo. |
 | 9 | **Snapshots…** | Named saves of the whole pack you can compare and roll back to. |

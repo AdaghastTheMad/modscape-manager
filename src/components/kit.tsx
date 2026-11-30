@@ -2,7 +2,8 @@
 import { uiClick } from "../sound";
 import type { AppError } from "../api";
 import { useIcon } from "../hooks";
-import { useId, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
+import { useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ComponentProps, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -42,20 +43,68 @@ export function Slot({ src, label, size = 48, selected, error }:
 }
 
 // ---------- Tooltip ----------
+const EDGE = 8; // keep this far from the window's edges
+const GAP = 8;  // between the anchor and the tooltip
+
+/**
+ * Where a floating box of size `w`×`h` goes next to `a`, kept inside the
+ * window: the preferred side if it fits, else the opposite side, then
+ * clamped so no part of it leaves the window.
+ */
+export function placeFloating(a: DOMRect, w: number, h: number, placement: "right" | "below"): { left: number; top: number } {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let left: number, top: number;
+  if (placement === "right") {
+    left = a.right + GAP;
+    if (left + w > vw - EDGE) left = a.left - GAP - w; // flip to the left
+    top = a.top;
+  } else {
+    left = a.left;
+    top = a.bottom + GAP;
+    if (top + h > vh - EDGE) top = a.top - GAP - h; // flip above
+  }
+  const clamp = (v: number, size: number, max: number) => Math.max(EDGE, Math.min(v, max - size - EDGE));
+  return { left: clamp(left, w, vw), top: clamp(top, h, vh) };
+}
+
+/**
+ * The game's tooltip box. It floats above everything (rendered into <body>,
+ * position: fixed) and always stays inside the window.
+ */
 export function Tooltip({ name, lines = [], badge, placement = "right", children }:
   { name: ReactNode; lines?: ReactNode[]; badge?: ReactNode; placement?: "right" | "below"; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
   const id = useId();
+
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return; }
+    const place = () => {
+      if (!anchor.current || !tip.current) return;
+      const r = tip.current.getBoundingClientRect();
+      setPos(placeFloating(anchor.current.getBoundingClientRect(), r.width, r.height, placement));
+    };
+    place();
+    // Follow the anchor if something scrolls or the window resizes while it's open.
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+  }, [open, placement, name, lines.length]);
+
   return (
-    <span className="mc-tooltip-anchor" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+    <span ref={anchor} className="mc-tooltip-anchor" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} aria-describedby={open ? id : undefined}>
       {children}
-      {open && (
-        <span role="tooltip" id={id} className={cx("mc-tooltip", placement === "below" && "mc-tooltip--below")}>
+      {open && createPortal(
+        <span ref={tip} role="tooltip" id={id} className="mc-tooltip"
+          style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}>
           <span className="mc-tooltip__name">{name}</span>
           {lines.map((l, i) => <span key={i} className="mc-tooltip__line" style={{ display: "block" }}>{l}</span>)}
           {badge && <span style={{ display: "block", marginTop: 4 }}>{badge}</span>}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );

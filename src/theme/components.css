@@ -48,10 +48,11 @@
 .mc-slot--selected { outline: 2px solid var(--tooltip-purple); outline-offset: -2px; z-index: 1; }
 
 /* ---------- Tooltip: the game's tooltip box ---------- */
-.mc-tooltip-anchor { position: relative; display: inline-flex; }
+.mc-tooltip-anchor { display: inline-flex; }
+/* Rendered into <body> with position: fixed; kit.tsx places it inside the window. */
 .mc-tooltip {
-  position: absolute; z-index: 50; left: calc(100% + 8px); top: 0;
-  min-width: 220px; max-width: 320px; padding: 6px 8px;
+  position: fixed; z-index: 1000; display: block;
+  min-width: min(220px, calc(100vw - 16px)); max-width: min(320px, calc(100vw - 16px)); padding: 6px 8px;
   background: var(--tooltip-fill);
   border: 2px solid transparent;
   border-image: linear-gradient(var(--tooltip-purple), var(--tooltip-purple-end)) 1;
@@ -61,7 +62,6 @@
 }
 .mc-tooltip__name { color: #fff; font-family: var(--font-pixel); font-size: 15px; }
 .mc-tooltip__line { color: var(--text-dim); }
-.mc-tooltip--below { left: 0; top: calc(100% + 8px); }
 
 /* ---------- Badge ---------- */
 .mc-badge { font-family: var(--font-pixel); font-size: 11px; padding: 0 5px; border: 1px solid currentColor; line-height: 16px; display: inline-block; }

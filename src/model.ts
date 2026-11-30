@@ -204,3 +204,15 @@ export const KINDS: { id: import("./api").EntryKindT; label: string; one: string
   { id: "datapack", label: "Datapacks", one: "datapack", search: "Search datapacks…" },
 ];
 export const kindLabel = (k: import("./api").EntryKindT | undefined) => KINDS.find((x) => x.id === (k ?? "mod"))!.one;
+
+/**
+ * Does an entry match the pack filter? Every word of `q` must appear in the
+ * mod's name, slug, tags, notes, categories or kind (case-insensitive).
+ */
+export function entryMatches(e: PackEntry, q: string): boolean {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [e.display.name, e.display.slug, e.kind, e.notes ?? "", ...e.tags, ...e.display.categories, ...e.display.categories.map(prettyCategory)]
+    .join("\n").toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
