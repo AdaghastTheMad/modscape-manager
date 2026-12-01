@@ -15,7 +15,7 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 ### 2026-12-01 (Mac download fix)
 - AdaghastTheMad reported that the Mac .dmg said the app "is damaged and can't be opened". Cause: the build only signed the program file inside the app, not the whole app, and macOS refuses such apps when they come from the internet. This Mac has that check turned off, so it never showed here.
-- Fix: the build now signs the whole app (a free "ad-hoc" signature; a paid Apple Developer ID would remove the first-launch prompt too). The .dmg on the v0.2.1 release has been replaced with the fixed one. Older releases' Mac downloads (0.1.0, 0.2.0) still have the problem.
+- Fix: the build now signs the whole app (a free "ad-hoc" signature; a paid Apple Developer ID would remove the first-launch prompt too). The .dmg on the v0.2.1 release has been replaced with the fixed one. The 0.1.0 and 0.2.0 releases now start with a warning sending Mac users to the latest release.
 - New first-launch steps in the README and release notes: on macOS 15 and later, press Done, then System Settings → Privacy & Security → Open Anyway. Right-click → Open only works on macOS 14 and older.
 - Untested: the fixed .dmg downloaded on a Mac with Gatekeeper on (checked here with Apple's signature tools only).
 - Next: AdaghastTheMad downloads the new .dmg and opens it.
