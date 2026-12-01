@@ -93,9 +93,10 @@ if [ "$OS" = Darwin ]; then
   cat <<EOF
 
 Modscape Manager $VERSION is built. The app isn't signed with an Apple
-Developer ID, so the first time you open it macOS will refuse: right-click
-(or Control-click) the app in Applications → Open → Open. After that it
-opens normally.
+Developer ID, so the first time you open it macOS refuses: press Done, then
+System Settings → Privacy & Security → Open Anyway (next to Modscape Manager)
+and confirm. On macOS 14 and older, right-click the app → Open → Open.
+After that it opens normally.
 EOF
 else
   cat <<EOF

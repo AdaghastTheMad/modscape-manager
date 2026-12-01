@@ -30,7 +30,7 @@ Modscape Manager is a desktop app for *designing* modpacks. You search Modrinth 
 
 | | |
 |---|---|
-| **macOS** (Apple Silicon) | Open `Modscape Manager_<version>_aarch64.dmg` and drag the app to Applications. The app isn't signed with an Apple Developer ID, so the first time, **right-click it → Open → Open**. After that it opens normally. |
+| **macOS** (Apple Silicon) | Open `Modscape Manager_<version>_aarch64.dmg` and drag the app to Applications. The app isn't signed with an Apple Developer ID, so the first time you open it macOS says it can't check it for malicious software: press **Done**, then open **System Settings → Privacy & Security**, scroll down to *Security*, press **Open Anyway** next to Modscape Manager, and confirm. After that it opens normally. (On macOS 14 and older, right-click the app → **Open** → **Open** does the same.) |
 | **Linux** (Mint / Ubuntu) | `sudo apt install ./Modscape-Manager_<version>_amd64.deb`, or make the `.AppImage` executable and run it. |
 | **Windows** (10 / 11, x64) | Run `Modscape Manager_<version>_x64-setup.exe`. It installs for your user only (no admin). The installer isn't code-signed, so SmartScreen may warn: **More info → Run anyway**. See [docs/WINDOWS.md](docs/WINDOWS.md). |
 | **From source** | See [Building from source](#building-from-source). Linux has its own step-by-step guide: [docs/LINUX.md](docs/LINUX.md). |
