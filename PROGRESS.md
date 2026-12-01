@@ -8,8 +8,8 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), and M20 for 0.2.1: fixing and dismissing checks and suggestions in bulk, and a collapsible "payloads were updated" notice. Installers for macOS, Windows and Linux.
 - **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has, by AdaghastTheMad). The Windows installer has only been tried by GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Fixed Dec 1:** the Mac download said "damaged". The 0.2.1 release now has a properly signed .dmg.
-- **Next step:** download the .dmg from the v0.2.1 release page and open the app on your Mac.
+- **Fixed Dec 1:** the Mac download said "damaged". The 0.2.1 release now has a properly signed .dmg, and AdaghastTheMad confirmed it opens after approving it once in Privacy & Security.
+- **Next step:** send the friend the v0.2.1 release link and the change list.
 
 ## Log
 
@@ -17,8 +17,8 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - AdaghastTheMad reported that the Mac .dmg said the app "is damaged and can't be opened". Cause: the build only signed the program file inside the app, not the whole app, and macOS refuses such apps when they come from the internet. This Mac has that check turned off, so it never showed here.
 - Fix: the build now signs the whole app (a free "ad-hoc" signature; a paid Apple Developer ID would remove the first-launch prompt too). The .dmg on the v0.2.1 release has been replaced with the fixed one. The 0.1.0 and 0.2.0 releases now start with a warning sending Mac users to the latest release.
 - New first-launch steps in the README and release notes: on macOS 15 and later, press Done, then System Settings → Privacy & Security → Open Anyway. Right-click → Open only works on macOS 14 and older.
-- Untested: the fixed .dmg downloaded on a Mac with Gatekeeper on (checked here with Apple's signature tools only).
-- Next: AdaghastTheMad downloads the new .dmg and opens it.
+- Confirmed by AdaghastTheMad: the new .dmg, downloaded from GitHub, opens after the one-time security approval.
+- Next: AdaghastTheMad sends the friend the release link and the change list.
 
 ### 2026-11-30 (release 0.2.1)
 - M20 approved by AdaghastTheMad.
