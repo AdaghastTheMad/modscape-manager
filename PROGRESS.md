@@ -4,15 +4,20 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 ## Current state
 
-- **Version:** 0.2.1 released. Public on GitHub, MIT.
-- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19) and M20 (0.2.1).
-- **Built, waiting for AdaghastTheMad's review:** M21, three "Prism (mixed)" exports for packs that use both sites: a Prism instance zip, an .mrpack with CurseForge links, and an .mrpack with the CurseForge files inside. Also a new Settings entry, Blocked mod inclusions, and a fix so CurseForge files download again in Live Scan. On the local branch `prism-mixed-exports`, not pushed.
-- **Not tested yet:** anything that downloads from CurseForge (the test setup has no CurseForge key), importing the two mixed .mrpacks into Prism, launching an exported instance, and Prism's "Check for updates" on an exported instance.
-- **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has). The Windows installer has only been tried by GitHub's test machine and the friend's PC.
+- **Version:** 0.2.1 released. Public on GitHub, MIT. M21 is on `master` (not in a release yet).
+- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1) and M21: three "Prism (mixed)" exports for packs that use both sites (instance zip, .mrpack with CurseForge links, .mrpack with the CurseForge files inside), the Blocked mod inclusions setting, and CurseForge downloads working again in Live Scan. AdaghastTheMad tested all three in Prism: import, launch and update check work.
+- **Not tested yet:** mods whose authors block downloads by other apps, with real files. The Linux .AppImage on a Linux desktop. The Windows installer beyond GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Next step:** run `scripts/dev.sh`, open a pack that mixes Modrinth and CurseForge mods, and export it with Export → Prism (mixed) → Instance zip.
+- **Next step:** run `scripts/find-blocked-cf.sh 1.21.1 neoforge 300` and add one of the mods it lists to a test pack.
 
 ## Log
+
+### 2026-12-02 (M21 approved and pushed)
+- AdaghastTheMad tested M21 in the app: all three Prism (mixed) exports imported into Prism, launched, and "Check for updates" worked. On import, Prism offered to look up the files it didn't recognise on each site and checked them when found.
+- M21 is merged into `master` and pushed.
+- New `scripts/find-blocked-cf.sh [Minecraft version] [loader] [how many]`: asks CurseForge for its most-downloaded mods and lists the ones whose newest file blocks downloads by other apps, to find mods for testing the blocked-mods list. It uses the CurseForge key saved in the app (macOS may ask first) and only reads.
+- Untested: the blocked-mods list with real files.
+- Next: AdaghastTheMad runs the script and tries one of the mods it lists. If that turns up a problem, it ships as a hotfix.
 
 ### 2026-12-02 (M21, Prism mixed exports)
 - Built from AdaghastTheMad's brief. A new **Prism (mixed)** tab in the Export dialog has three options: **Instance zip** (a whole Prism instance with every mod file inside), **mrpack + CF links** (CurseForge files listed by their download link) and **mrpack + CF jars** (CurseForge files carried inside). Each shows a "not for public sharing" warning, the download size, and a note that only Prism has been tested.
