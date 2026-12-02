@@ -6,11 +6,17 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 - **Version:** 0.2.1 released. Public on GitHub, MIT. M21 is on `master` (not in a release yet).
 - **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1) and M21: three "Prism (mixed)" exports for packs that use both sites (instance zip, .mrpack with CurseForge links, .mrpack with the CurseForge files inside), the Blocked mod inclusions setting, and CurseForge downloads working again in Live Scan. AdaghastTheMad tested all three in Prism: import, launch and update check work.
-- **Not tested yet:** mods whose authors block downloads by other apps, with real files. The Linux .AppImage on a Linux desktop. The Windows installer beyond GitHub's test machine and the friend's PC.
+- **Not tested yet (open, circle back later):** the blocked-mods list in Export → Prism (mixed) with real files. `scripts/find-blocked-cf.sh` found no blocked mods among the top 700 NeoForge and Fabric 1.21.1 mods. It now reports two signals, the mod's own setting and a file without a download link, to tell "none are blocked" apart from a detection bug. The Linux .AppImage on a Linux desktop. The Windows installer beyond GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Next step:** run `scripts/find-blocked-cf.sh 1.21.1 neoforge 300` and add one of the mods it lists to a test pack.
+- **Next step:** run `scripts/find-blocked-cf.sh 1.21.1 neoforge 300` once more and read its last line (the two counts).
 
 ## Log
+
+### 2026-12-02 (blocked mods: open item)
+- AdaghastTheMad ran `scripts/find-blocked-cf.sh` on the top 700 NeoForge and Fabric 1.21.1 mods: none came up as blocked. Either none of them are, or the app misreads blocked files.
+- The script now checks both signals CurseForge gives: the mod's "allow distribution" setting, and whether its newest file has a download link. The app's exports only look at the second. If the counts differ, the app needs fixing.
+- The blocked-mods list is listed as untested (README and here) until it's tried with a real blocked mod. To circle back to later.
+- Next: AdaghastTheMad runs the script once more and reads its last line.
 
 ### 2026-12-02 (M21 approved and pushed)
 - AdaghastTheMad tested M21 in the app: all three Prism (mixed) exports imported into Prism, launched, and "Check for updates" worked. On import, Prism offered to look up the files it didn't recognise on each site and checked them when found.

@@ -44,16 +44,30 @@ fn main() {
             offset += 50;
         }
         println!("Checking the newest {mc} {loader:?} file of the {} most-downloaded CurseForge mods…", hits.len());
-        let mut found = 0;
+        // Two signals: the mod's own "allow distribution" setting (from the search),
+        // and its newest file coming without a download link (what exports look at).
+        let (mut by_mod, mut by_file) = (0, 0);
         for h in &hits {
             let pid = format!("cf:{}", h.id);
-            let Ok(vs) = st.curseforge.versions(&pid, &mc, loader, false).await else { continue };
-            let Some(v) = vs.first() else { continue };
-            if v.distribution_blocked {
-                found += 1;
-                println!("  {} · {} · https://www.curseforge.com/minecraft/mc-mods/{}", h.name, v.version_number, h.slug);
+            let file = match st.curseforge.versions(&pid, &mc, loader, false).await {
+                Ok(vs) => vs.first().map(|v| (v.distribution_blocked, v.version_number.clone())),
+                Err(_) => None,
+            };
+            let file_blocked = file.as_ref().is_some_and(|f| f.0);
+            by_mod += h.distribution_blocked as usize;
+            by_file += file_blocked as usize;
+            if h.distribution_blocked || file_blocked {
+                let why = match (h.distribution_blocked, file_blocked) {
+                    (true, true) => "mod setting + no download link",
+                    (true, false) => "mod setting only (file still has a link!)",
+                    _ => "no download link only",
+                };
+                println!("  {} · {} · {why} · https://www.curseforge.com/minecraft/mc-mods/{}", h.name, file.map(|f| f.1).unwrap_or_default(), h.slug);
             }
         }
-        println!("{found} of {} block downloads by other apps.", hits.len());
+        println!("Of {} mods: {by_mod} have distribution turned off on the mod, {by_file} have a newest file without a download link.", hits.len());
+        if by_mod != by_file {
+            println!("The two counts differ: tell Claude, the app may be reading blocked files wrong.");
+        }
     });
 }
