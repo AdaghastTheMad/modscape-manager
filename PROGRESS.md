@@ -4,13 +4,18 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 ## Current state
 
-- **Version:** 0.2.1 released. Public on GitHub, MIT. M21 is on `master` (not in a release yet).
-- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1) and M21: three "Prism (mixed)" exports for packs that use both sites (instance zip, .mrpack with CurseForge links, .mrpack with the CurseForge files inside), the Blocked mod inclusions setting, and CurseForge downloads working again in Live Scan. AdaghastTheMad tested all three in Prism: import, launch and update check work.
-- **Not tested yet:** the Linux .AppImage on a Linux desktop. The Windows installer beyond GitHub's test machine and the friend's PC.
+- **Version:** 0.2.2, released Dec 2 with installers for macOS, Windows and Linux. Public on GitHub, MIT.
+- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1) and M21 (0.2.2): three "Prism (mixed)" exports, the Blocked mod inclusions setting, clearing downloaded files on their own, and CurseForge downloads working again in Live Scan.
+- **Not tested yet:** the Linux .AppImage on a Linux desktop; the Windows installer beyond GitHub's test machine and the friend's PC. AdaghastTheMad plans to test both soon.
 - **Later:** text-only scaling (deferred from M16).
-- **Next step:** open Settings → Cache and check the new "Clear downloaded files" line shows a file count.
+- **Next step:** install the 0.2.2 `.AppImage` on the Linux desktop and open the app once.
 
 ## Log
+
+### 2026-12-02 (release 0.2.2)
+- Version 0.2.2 released on GitHub with all four installers: macOS .dmg (built here, signature checked), Windows .exe, Linux .deb and .AppImage (built and checked by GitHub). It contains M21 (the Prism (mixed) exports and the blocked-mods list), the blocked-mods hotfix and the Clear downloaded files button.
+- Untested: the .AppImage on a Linux desktop, and the Windows installer on more PCs. AdaghastTheMad will test both.
+- Next: AdaghastTheMad installs the .AppImage on the Linux desktop.
 
 ### 2026-12-02 (blocked mods tested; clearing downloaded files)
 - AdaghastTheMad tested the blocked-mods list after the hotfix: blocked CurseForge mods are listed, and the hand-downloaded files are found in the picked folder.
