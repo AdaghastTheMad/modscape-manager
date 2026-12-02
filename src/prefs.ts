@@ -17,14 +17,19 @@ export interface Prefs {
   uiZoom: number;
   /** Recheck brings back dismissed checks and suggestions. On by default. */
   recheckRestores: boolean;
+  /** Export: whether CurseForge mods that block downloads by other apps start ticked for bundling. */
+  blockedInclusions: "ask" | "approved" | "all";
 }
-const DEFAULTS: Prefs = { syncGrouping: false, clickSound: false, clickSoundLists: false, backdrop: true, showKit: false, uiZoom: 1, recheckRestores: true };
+const DEFAULTS: Prefs = { syncGrouping: false, clickSound: false, clickSoundLists: false, backdrop: true, showKit: false, uiZoom: 1, recheckRestores: true, blockedInclusions: "ask" };
 
 function read(): Prefs {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return DEFAULTS; }
 }
 
 const listeners = new Set<(p: Prefs) => void>();
+
+/** Asks App to open Settings at a section (by element id). */
+export function openSettingsAt(id: string) { window.dispatchEvent(new CustomEvent("modscape:open-settings", { detail: id })); }
 
 /** Current prefs outside React (e.g. in event handlers). */
 export const getPrefs = read;

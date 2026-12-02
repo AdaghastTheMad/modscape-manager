@@ -4,7 +4,8 @@ import { IS_MAC } from "../components/Shortcuts";
 import { playClick } from "../sound";
 import { api, type AppError, type KeyStatus, type Loader, type ResetArea, type SearchPage, type Source } from "../api";
 import { Button, Input, Modal, Notice, Panel, Select, Slot, SourceBadge, Tooltip } from "../components/kit";
-import type { CacheStats } from "../api";
+import type { BlockedApproval, CacheStats } from "../api";
+import { MODE_LABEL } from "./workspace/BlockedMods";
 import { resetPrefs, setPref, usePrefs } from "../prefs";
 
 const fmt = new Intl.NumberFormat(undefined, { notation: "compact" });
@@ -178,6 +179,49 @@ function InterfaceSection() {
   );
 }
 
+function BlockedModsSection() {
+  const prefs = usePrefs();
+  const [list, setList] = useState<BlockedApproval[] | null>(null);
+  const [showList, setShowList] = useState(false);
+  const reload = () => api.blockedApprovals().then(setList, () => setList([]));
+  useEffect(() => { reload(); }, []);
+  return (
+    <div id="blocked-mods" tabIndex={-1}>
+      <Panel title="Blocked mod inclusions">
+        <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
+          Some CurseForge mods block downloads by other apps. The Prism instance zip and the two mixed .mrpack exports can still include them: you download their files by hand
+          and the app adds them. This setting decides which of those mods start ticked in the Export dialog. Files you haven't downloaded by hand yet still have to be added there, whatever you pick.
+        </p>
+        <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          <span>Blocked mods</span>
+          <Select aria-label="Blocked mod inclusions" value={prefs.blockedInclusions} onChange={(e) => setPref("blockedInclusions", e.target.value as typeof prefs.blockedInclusions)}>
+            {(Object.keys(MODE_LABEL) as (keyof typeof MODE_LABEL)[]).map((k) => <option key={k} value={k}>{MODE_LABEL[k]}{k === "ask" ? " (default)" : ""}</option>)}
+          </Select>
+        </div>
+        <p className="muted" style={{ margin: "6px 0 10px", fontSize: 12 }}>
+          {prefs.blockedInclusions === "ask" ? "Nothing starts ticked; you choose every time." : prefs.blockedInclusions === "approved" ? "Mods you included in an earlier export (any pack) start ticked; new ones still need a tick." : "Every blocked mod starts ticked and the export doesn't wait for you to choose. The list still shows what's being included."}
+        </p>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <button type="button" className="checks__toggle" onClick={() => setShowList(!showList)} aria-expanded={showList} disabled={!list?.length}>
+            {list?.length ? (showList ? "▾" : "▸") : ""} Previously approved mods ({list?.length ?? "…"})
+          </button>
+          <Button size="small" disabled={!list?.length} onClick={() => api.forgetBlocked(null).then(reload)}>Clear all</Button>
+        </div>
+        {showList && !!list?.length && (
+          <ul className="issue-list" style={{ marginTop: 6 }}>
+            {list.map((a) => (
+              <li key={a.projectId} className="issue issue--info">
+                <span className="issue__msg"><strong>{a.name}</strong> <span className="muted">· approved {a.at.slice(0, 10)}</span></span>
+                <Button size="small" onClick={() => api.forgetBlocked(a.projectId).then(reload)} aria-label={`Forget ${a.name}`}>Remove</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
 function CacheSection() {
   const [stats, setStats] = useState<CacheStats | null>(null);
   const [busy, setBusy] = useState(false);
@@ -280,6 +324,7 @@ export function Settings() {
       <KeySection status={status} setStatus={setStatus} />
       <ConnectionTest hasKey={!!status?.hasKey} />
       <InterfaceSection />
+      <BlockedModsSection />
       <CacheSection />
       <DangerZone />
       <Panel title="Privacy" inset>

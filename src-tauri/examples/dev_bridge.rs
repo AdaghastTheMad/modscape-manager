@@ -94,6 +94,32 @@ async fn dispatch(st: &AppState, cmd: &str, a: &Value) -> Result<Value, Value> {
             };
             to_val(r.map(|_| path.display().to_string()))
         }
+        "jar_estimate" => {
+            let opts: modscape_manager_lib::export::ExportOptions = a.get("options").and_then(|o| serde_json::from_value(o.clone()).ok()).unwrap_or_default();
+            Ok(serde_json::to_value(modscape_manager_lib::jar_estimate_impl(st, &arg(a, "pack")?, arg(a, "format")?, opts).await).unwrap())
+        }
+        // Dev only: the jar export (instance zip / hybrid .mrpack) to a path inside test-env/.
+        "dev_export_jars" => {
+            let pack: model::Pack = arg(a, "pack")?;
+            let path = test_env_path(&arg::<String>(a, "path")?)?;
+            let opts: modscape_manager_lib::export::ExportOptions = a.get("options").and_then(|o| serde_json::from_value(o.clone()).ok()).unwrap_or_default();
+            let choices: modscape_manager_lib::JarChoices = a.get("choices").and_then(|o| serde_json::from_value(o.clone()).ok()).unwrap_or_default();
+            let r = async {
+                let prep = modscape_manager_lib::prepare_jar_export(st, &pack, arg(a, "format").map_err(|_| modscape_manager_lib::error::AppError::Invalid("format".into()))?, opts, &choices, |d, t| eprintln!("export-progress {d}/{t}")).await?;
+                modscape_manager_lib::write_jar_export(st, &pack, &prep, &path)?;
+                Ok::<_, modscape_manager_lib::error::AppError>(modscape_manager_lib::jar_export_done(&prep, &path))
+            }
+            .await;
+            to_val(r)
+        }
+        "dev_jars_from_folder" => {
+            let dir = test_env_path(&arg::<String>(a, "path")?)?;
+            let wanted: std::collections::HashSet<String> = arg::<Vec<String>>(a, "wanted")?.into_iter().collect();
+            to_val(modscape_manager_lib::jars::import_folder(&st.scan_cache, &dir, &wanted))
+        }
+        "blocked_approvals" => to_val(st.db.blocked_approvals()),
+        "approve_blocked" => to_val(st.db.approve_blocked(&arg::<Vec<modscape_manager_lib::store::BlockedApproval>>(a, "items")?)),
+        "forget_blocked" => to_val(st.db.forget_blocked(arg::<Option<String>>(a, "projectId")?.as_deref())),
         "dev_import_from" => to_val(modscape_manager_lib::import_file_impl(st, &test_env_path(&arg::<String>(a, "path")?)?).await),
         "dev_import_instance" => to_val(modscape_manager_lib::import_instance_impl(st, &test_env_path(&arg::<String>(a, "path")?)?).await),
         "plan_port" => to_val(

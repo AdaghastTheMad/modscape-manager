@@ -8,3 +8,4 @@ test-env/
 .claude/settings.local.json
 *.tsbuildinfo
 installers/
+instance-zip-and-hybrid-mrpack.md

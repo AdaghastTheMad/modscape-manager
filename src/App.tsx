@@ -41,6 +41,18 @@ export default function App() {
   }, [prefs.clickSound]);
   const go = (s: Screen) => { if (s !== screen) guard(() => setScreen(s)); };
   useEffect(() => {
+    // "Change how this works in Settings → …" links (e.g. from the Export dialog).
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      guard(() => {
+        setScreen("settings");
+        setTimeout(() => { const el = document.getElementById(id); el?.scrollIntoView({ block: "start" }); el?.focus(); }, 80);
+      });
+    };
+    window.addEventListener("modscape:open-settings", onOpen);
+    return () => window.removeEventListener("modscape:open-settings", onOpen);
+  }, [guard]);
+  useEffect(() => {
     // Zoom works everywhere, even while typing or in a dialog.
     const onZoom = (e: KeyboardEvent) => { if (zoomShortcut(e)) { e.preventDefault(); e.stopPropagation(); } };
     window.addEventListener("keydown", onZoom, true);

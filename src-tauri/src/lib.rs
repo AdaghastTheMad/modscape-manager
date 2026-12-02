@@ -4,6 +4,7 @@
 pub mod configclean;
 pub mod error;
 pub mod export;
+pub mod jars;
 pub mod fetch;
 pub mod import;
 pub mod keychain;
@@ -117,6 +118,15 @@ impl AppState {
     pub async fn export_plan_with(&self, pack: &Pack, format: export::Format, opts: export::ExportOptions) -> export::ExportPlan {
         let mut plan = export::plan_export_with(pack, &self.catalog(), format, opts).await;
         export::add_overrides(&mut plan, pack, &self.templates, &store::now_iso());
+        if format.downloads_jars() && pack.entries.values().any(|e| e.mod_ref.preferred == Source::Curseforge) && self.curseforge.cdn_key().await.is_none() {
+            plan.problems.insert(0, export::Problem {
+                severity: resolve::Severity::Error,
+                message: "Add a CurseForge API key in Settings to include CurseForge files.".into(),
+                fixes: vec![],
+                fix_label: None,
+            });
+            plan.can_export = false;
+        }
         if opts.server {
             if let Ok(all) = self.templates.export_files(pack) {
                 let dropped: Vec<String> = all.into_iter().map(|(p, _)| p).filter(|p| templates::is_client_only_file(p)).collect();
@@ -799,6 +809,9 @@ async fn export_pack(app: tauri::AppHandle, state: St<'_>, pack: Pack, format: e
         export::Format::Markdown => ("Markdown", "md"),
         export::Format::Csv => ("CSV", "csv"),
         export::Format::Packwiz => unreachable!(),
+        export::Format::PrismInstance | export::Format::MrpackHybridLinks | export::Format::MrpackHybridBundled => {
+            return Err(AppError::Invalid("That format downloads files; use export_pack_jars.".into()))
+        }
     };
     let picked = app.dialog().file().set_title("Export").add_filter(label, &[ext]).set_file_name(format!("{}.{ext}", safe_file_name(&pack.name))).blocking_save_file();
     let Some(fp) = picked else { return Ok(None) };
@@ -809,6 +822,240 @@ async fn export_pack(app: tauri::AppHandle, state: St<'_>, pack: Pack, format: e
         _ => export::write_archive(&pack, &plan, &overrides, &path)?,
     }
     Ok(Some(path.display().to_string()))
+}
+
+/// What the user decided about files the app can't download itself.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct JarChoices {
+    /// Distribution-blocked files (entry keys) to include; their jars come from a hand download.
+    pub include_blocked: Vec<String>,
+    /// Export even if some included files couldn't be got (they're left out and listed).
+    pub allow_missing: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlockedFile {
+    pub key: String,
+    pub name: String,
+    pub project_id: String,
+    pub version_number: String,
+    pub file_name: String,
+    pub page_url: String,
+    pub sha1: Option<String>,
+    /// Its jar is already in the cache (downloaded by hand earlier).
+    pub have: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JarEstimate {
+    /// Files whose jars are needed (blocked ones included).
+    pub files: usize,
+    pub download_bytes: u64,
+    pub cached: usize,
+    pub has_cf_key: bool,
+    pub blocked: Vec<BlockedFile>,
+    /// Other files that can't be fetched, by name.
+    pub unavailable: Vec<String>,
+}
+
+pub async fn jar_estimate_impl(st: &AppState, pack: &Pack, format: export::Format, opts: export::ExportOptions) -> JarEstimate {
+    let plan = st.export_plan_with(pack, format, opts).await;
+    let mut e = JarEstimate { files: 0, download_bytes: 0, cached: 0, has_cf_key: st.curseforge.cdn_key().await.is_some(), blocked: vec![], unavailable: vec![] };
+    for f in plan.files.iter().filter(|f| format.needs_bytes(f)) {
+        e.files += 1;
+        let sha = f.sha1.clone().unwrap_or_default();
+        if f.distribution_blocked {
+            e.blocked.push(BlockedFile {
+                key: f.key.clone(),
+                name: f.name.clone(),
+                project_id: f.project_id.clone(),
+                version_number: f.version_number.clone(),
+                file_name: f.path.rsplit('/').next().unwrap_or(&f.path).to_string(),
+                page_url: export::file_page_url(pack, f),
+                sha1: f.sha1.clone(),
+                have: st.scan_cache.has(&sha),
+            });
+        } else if !jars::fetchable(f) {
+            e.unavailable.push(f.name.clone());
+        } else if st.scan_cache.has(&sha) {
+            e.cached += 1;
+        } else {
+            e.download_bytes += f.size;
+        }
+    }
+    e
+}
+
+pub struct PreparedExport {
+    pub plan: export::ExportPlan,
+    /// Entry key → jar on disk.
+    pub jars: std::collections::HashMap<String, std::path::PathBuf>,
+    pub notes: Vec<String>,
+}
+
+/// The jar step for the instance zip and the hybrid .mrpacks: plans, takes
+/// hand-downloaded blocked files from the cache, downloads the rest
+/// (sha1-checked), fills in sha512 for linked CurseForge files and marks the
+/// files to bundle. Leaves nothing out silently: every gap is an error unless
+/// `allow_missing`, and then it's listed in `notes`.
+pub async fn prepare_jar_export(
+    st: &AppState,
+    pack: &Pack,
+    format: export::Format,
+    opts: export::ExportOptions,
+    choices: &JarChoices,
+    progress: impl Fn(usize, usize) + Send + Sync,
+) -> AppResult<PreparedExport> {
+    use export::Format;
+    let mut plan = st.export_plan_with(pack, format, opts).await;
+    if !plan.can_export {
+        return Err(AppError::Invalid("Fix the errors in the pre-flight check before exporting.".into()));
+    }
+    let mut jars = std::collections::HashMap::new();
+    let mut notes = vec![];
+    let mut missing: Vec<(String, String)> = vec![]; // (key, why)
+    let mut left_out = vec![];
+    let mut to_fetch = vec![];
+    for f in plan.files.iter().filter(|f| format.needs_bytes(f)) {
+        if f.distribution_blocked {
+            if !choices.include_blocked.contains(&f.key) {
+                left_out.push(f.key.clone());
+            } else if let Some(p) = f.sha1.as_deref().and_then(|s| st.scan_cache.verified_path(s)) {
+                jars.insert(f.key.clone(), p);
+            } else {
+                missing.push((f.key.clone(), format!("{} {}: not downloaded by hand yet", f.name, f.version_number)));
+            }
+        } else {
+            to_fetch.push(f.clone());
+        }
+    }
+    let key = if to_fetch.iter().any(|f| jars::needs_cf_key(&f.url)) { st.curseforge.cdn_key().await } else { None };
+    for (f, r) in jars::fetch_all(st.fetcher.http(), &st.scan_cache, key, to_fetch, progress).await {
+        match r {
+            Ok(p) => {
+                jars.insert(f.key.clone(), p);
+            }
+            Err(e) => missing.push((f.key.clone(), format!("{}: {e}", f.name))),
+        }
+    }
+    if !missing.is_empty() && !choices.allow_missing {
+        let list: Vec<&str> = missing.iter().map(|(_, w)| w.as_str()).collect();
+        return Err(AppError::Invalid(format!("Couldn't get {} file{}: {}.", missing.len(), if missing.len() == 1 { "" } else { "s" }, list.join("; "))));
+    }
+    let names = |keys: &[String], plan: &export::ExportPlan| -> Vec<String> { plan.files.iter().filter(|f| keys.contains(&f.key)).map(|f| f.name.clone()).collect() };
+    if !left_out.is_empty() {
+        notes.push(format!("Left out (their authors block downloads by other apps): {}.", names(&left_out, &plan).join(", ")));
+    }
+    if !missing.is_empty() {
+        notes.push(format!("Left out (couldn't get the file): {}.", missing.iter().map(|(_, w)| w.as_str()).collect::<Vec<_>>().join("; ")));
+    }
+    let gone: std::collections::HashSet<String> = left_out.iter().cloned().chain(missing.iter().map(|(k, _)| k.clone())).collect();
+    for f in plan.files.iter().filter(|f| gone.contains(&f.key)) {
+        plan.excluded.push(export::Excluded { key: f.key.clone(), name: f.name.clone(), reason: "Not included in this export.".into() });
+    }
+    plan.files.retain(|f| !gone.contains(&f.key));
+    if plan.files.is_empty() {
+        return Err(AppError::Invalid("Nothing left to export.".into()));
+    }
+    for f in plan.files.iter_mut() {
+        match format {
+            Format::MrpackHybridBundled if f.source == Source::Curseforge => f.bundled = true,
+            Format::MrpackHybridLinks if f.source == Source::Curseforge => {
+                if f.distribution_blocked {
+                    f.bundled = true; // can't be a link: carried inside, as the user chose
+                } else if let Some(p) = jars.get(&f.key) {
+                    f.sha512 = Some(jars::sha512_file(p).map_err(|e| AppError::Storage(e.to_string()))?);
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(PreparedExport { plan, jars, notes })
+}
+
+/// Writes a prepared jar export to `out`.
+pub fn write_jar_export(st: &AppState, pack: &Pack, prep: &PreparedExport, out: &std::path::Path) -> AppResult<()> {
+    let overrides = st.templates.export_files_for(pack, prep.plan.server)?;
+    if prep.plan.format == export::Format::PrismInstance {
+        use base64::Engine;
+        let icon = pack.icon.as_deref().and_then(|i| i.strip_prefix("data:image/png;base64,")).and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok());
+        let mut notes = vec!["Made with Modscape Manager.".to_string()];
+        notes.extend(prep.notes.iter().cloned());
+        export::write_prism_instance(pack, &prep.plan, &overrides, &prep.jars, icon.as_deref(), &notes.join("\n"), out)
+    } else {
+        export::write_archive_with(pack, &prep.plan, &overrides, &prep.jars, out)
+    }
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JarExportDone {
+    pub path: String,
+    pub notes: Vec<String>,
+    /// Files carried inside the archive / linked to CurseForge's CDN.
+    pub bundled: usize,
+    pub linked_curseforge: usize,
+}
+
+pub fn jar_export_done(prep: &PreparedExport, path: &std::path::Path) -> JarExportDone {
+    let cf = |f: &&export::ExportFile| f.source == Source::Curseforge;
+    JarExportDone {
+        path: path.display().to_string(),
+        notes: prep.notes.clone(),
+        bundled: if prep.plan.format == export::Format::PrismInstance { prep.plan.files.len() } else { prep.plan.files.iter().filter(|f| f.bundled).count() },
+        linked_curseforge: prep.plan.files.iter().filter(cf).filter(|f| !f.bundled && prep.plan.format == export::Format::MrpackHybridLinks).count(),
+    }
+}
+
+#[tauri::command]
+async fn jar_estimate(state: St<'_>, pack: Pack, format: export::Format, options: Option<export::ExportOptions>) -> AppResult<JarEstimate> {
+    Ok(jar_estimate_impl(&state, &pack, format, options.unwrap_or_default()).await)
+}
+
+/// Asks where to save, downloads what's needed (progress via `export-progress`), writes.
+#[tauri::command]
+async fn export_pack_jars(app: tauri::AppHandle, state: St<'_>, pack: Pack, format: export::Format, options: Option<export::ExportOptions>, choices: JarChoices) -> AppResult<Option<JarExportDone>> {
+    if !format.downloads_jars() {
+        return Err(AppError::Invalid("That format doesn't download files; use export_pack.".into()));
+    }
+    let (label, ext) = if format == export::Format::PrismInstance { ("Prism instance", "zip") } else { ("Modrinth pack", "mrpack") };
+    let suffix = if format == export::Format::PrismInstance { " (instance)" } else { "" };
+    let picked = app.dialog().file().set_title("Export").add_filter(label, &[ext]).set_file_name(format!("{}{suffix}.{ext}", safe_file_name(&pack.name))).blocking_save_file();
+    let Some(fp) = picked else { return Ok(None) };
+    let path = fp.into_path().map_err(|e| AppError::Invalid(e.to_string()))?;
+    use tauri::Emitter;
+    let prep = prepare_jar_export(&state, &pack, format, options.unwrap_or_default(), &choices, |done, total| {
+        let _ = app.emit("export-progress", serde_json::json!({ "done": done, "total": total }));
+    })
+    .await?;
+    write_jar_export(&state, &pack, &prep, &path)?;
+    Ok(Some(jar_export_done(&prep, &path)))
+}
+
+/// Pick a folder of jars downloaded by hand; the ones matching `wanted` (sha1s) go into the cache.
+#[tauri::command]
+async fn jars_from_folder(app: tauri::AppHandle, state: St<'_>, wanted: Vec<String>) -> AppResult<Option<Vec<String>>> {
+    let Some(fp) = app.dialog().file().set_title("Choose the folder with the files you downloaded").blocking_pick_folder() else { return Ok(None) };
+    let dir = fp.into_path().map_err(|e| AppError::Invalid(e.to_string()))?;
+    let wanted: std::collections::HashSet<String> = wanted.into_iter().collect();
+    let cache = scan::Cache { dir: state.scan_cache.dir.clone() };
+    tauri::async_runtime::spawn_blocking(move || jars::import_folder(&cache, &dir, &wanted)).await.map_err(|e| AppError::Invalid(e.to_string()))?.map(Some)
+}
+
+#[tauri::command]
+fn blocked_approvals(state: St<'_>) -> AppResult<Vec<store::BlockedApproval>> {
+    state.db.blocked_approvals()
+}
+#[tauri::command]
+fn approve_blocked(state: St<'_>, items: Vec<store::BlockedApproval>) -> AppResult<()> {
+    state.db.approve_blocked(&items)
+}
+#[tauri::command]
+fn forget_blocked(state: St<'_>, project_id: Option<String>) -> AppResult<()> {
+    state.db.forget_blocked(project_id.as_deref())
 }
 
 #[derive(serde::Serialize)]
@@ -1099,7 +1346,7 @@ async fn scan_files(st: &AppState, pack: &Pack) -> Vec<export::ExportFile> {
 }
 
 fn fetchable(f: &export::ExportFile) -> bool {
-    f.sha1.is_some() && !f.distribution_blocked && reqwest::Url::parse(&f.url).ok().is_some_and(|u| u.scheme() == "https" && fetch::host_allowed(&u, scan::DOWNLOAD_HOSTS))
+    jars::fetchable(f)
 }
 
 pub async fn scan_estimate_impl(st: &AppState, pack: &Pack) -> ScanEstimate {
@@ -1147,56 +1394,11 @@ async fn resolve_missing(st: &AppState, report: &mut scan::ScanReport) {
 
 /// Scans the pack's own files: downloads (or reuses cached) jars, sha1-checked.
 pub async fn scan_pack_impl(st: &AppState, pack: &Pack, progress: impl Fn(usize, usize) + Send + Sync) -> AppResult<scan::ScanReport> {
-    use futures::stream::{self, StreamExt};
     let files = scan_files(st, pack).await;
-    let total = files.len();
-    let done = std::sync::atomic::AtomicUsize::new(0);
-    let (done, progress) = (&done, &progress);
-    let results: Vec<(export::ExportFile, Result<Vec<u8>, String>)> = stream::iter(files)
-        .map(|f| async move {
-            let r = async {
-                if !fetchable(&f) {
-                    return Err(if f.distribution_blocked { "its author blocks third-party downloads" } else { "no downloadable file" }.to_string());
-                }
-                let sha = f.sha1.clone().unwrap_or_default();
-                if let Some(b) = st.scan_cache.get(&sha) {
-                    return Ok(b);
-                }
-                // Jars can be big (sound and texture mods run to tens of MB), so downloads get their own
-                // time limit instead of the client's 20 s meant for API calls, and one retry.
-                let mut last = String::new();
-                let mut got = None;
-                for _ in 0..2 {
-                    let r = async {
-                        let resp = st.fetcher.http().get(&f.url).timeout(std::time::Duration::from_secs(600)).send().await.map_err(|e| e.to_string())?;
-                        if !resp.status().is_success() {
-                            return Err(format!("download failed (HTTP {})", resp.status().as_u16()));
-                        }
-                        resp.bytes().await.map(|b| b.to_vec()).map_err(|e| format!("download interrupted: {e}"))
-                    }
-                    .await;
-                    match r {
-                        Ok(b) => {
-                            got = Some(b);
-                            break;
-                        }
-                        Err(e) => last = e,
-                    }
-                }
-                let Some(b) = got else { return Err(last) };
-                if scan::sha1_hex(&b) != sha {
-                    return Err("the downloaded file didn't match its hash".into());
-                }
-                st.scan_cache.put(&sha, &b).map_err(|e| e.to_string())?;
-                Ok(b)
-            }
-            .await;
-            progress(done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1, total);
-            (f, r)
-        })
-        .buffer_unordered(4)
-        .collect()
-        .await;
+    let key = if files.iter().any(|f| jars::needs_cf_key(&f.url)) { st.curseforge.cdn_key().await } else { None };
+    let got = jars::fetch_all(&st.fetcher.http(), &st.scan_cache, key, files, progress).await;
+    let results: Vec<(export::ExportFile, Result<Vec<u8>, String>)> =
+        got.into_iter().map(|(f, r)| (f, r.and_then(|p| std::fs::read(&p).map_err(|e| e.to_string())))).collect();
     let mut jars = vec![];
     let mut index = scan::JarIndex::new();
     let mut skipped = vec![];
@@ -1390,6 +1592,12 @@ pub fn run() {
             export_payload,
             import_payload,
             export_plan,
+            jar_estimate,
+            export_pack_jars,
+            jars_from_folder,
+            blocked_approvals,
+            approve_blocked,
+            forget_blocked,
             export_pack,
             import_pack_file,
             import_prism_instance,

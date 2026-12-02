@@ -97,6 +97,9 @@
 .mc-tab:hover { color: var(--text); }
 .mc-tab[aria-selected="true"] { background: var(--inventory-dark); color: #fff; box-shadow: inset 2px 2px 0 #3a3a44; padding-bottom: 8px; }
 .mc-tabs--under { border-bottom: 2px solid #000; }
+.mc-tabs--small { flex-wrap: wrap; row-gap: 4px; }
+.mc-tabs--small .mc-tab { font-size: 12px; padding: 4px 10px; min-height: 26px; }
+.mc-tabs--small .mc-tab[aria-selected="true"] { padding-bottom: 4px; }
 
 /* ---------- Notice ---------- */
 .mc-notice { border-left: 4px solid var(--gold); background: #2a2410; padding: var(--space-2) var(--space-3); }

@@ -4,14 +4,23 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 ## Current state
 
-- **Version:** 0.2.1. Public on GitHub, MIT.
-- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), and M20 for 0.2.1: fixing and dismissing checks and suggestions in bulk, and a collapsible "payloads were updated" notice. Installers for macOS, Windows and Linux.
-- **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has, by AdaghastTheMad). The Windows installer has only been tried by GitHub's test machine and the friend's PC.
+- **Version:** 0.2.1 released. Public on GitHub, MIT.
+- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19) and M20 (0.2.1).
+- **Built, waiting for AdaghastTheMad's review:** M21, three "Prism (mixed)" exports for packs that use both sites: a Prism instance zip, an .mrpack with CurseForge links, and an .mrpack with the CurseForge files inside. Also a new Settings entry, Blocked mod inclusions, and a fix so CurseForge files download again in Live Scan. On the local branch `prism-mixed-exports`, not pushed.
+- **Not tested yet:** anything that downloads from CurseForge (the test setup has no CurseForge key), importing the two mixed .mrpacks into Prism, launching an exported instance, and Prism's "Check for updates" on an exported instance.
+- **Not done yet:** the Linux .AppImage hasn't been run on a Linux desktop (the .deb of 0.1.0 has). The Windows installer has only been tried by GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Fixed Dec 1:** the Mac download said "damaged". The 0.2.1 release now has a properly signed .dmg, and AdaghastTheMad confirmed it opens after approving it once in Privacy & Security.
-- **Next step:** send the friend the v0.2.1 release link and the change list.
+- **Next step:** run `scripts/dev.sh`, open a pack that mixes Modrinth and CurseForge mods, and export it with Export → Prism (mixed) → Instance zip.
 
 ## Log
+
+### 2026-12-02 (M21, Prism mixed exports)
+- Built from AdaghastTheMad's brief. A new **Prism (mixed)** tab in the Export dialog has three options: **Instance zip** (a whole Prism instance with every mod file inside), **mrpack + CF links** (CurseForge files listed by their download link) and **mrpack + CF jars** (CurseForge files carried inside). Each shows a "not for public sharing" warning, the download size, and a note that only Prism has been tested.
+- CurseForge mods whose authors block downloads by other apps get their own list in the dialog: tick to include, **Include all**, or **Continue without the rest**; ticked ones are downloaded by hand and added by picking their folder. New **Settings → Blocked mod inclusions** chooses which start ticked, and lists the mods you've included before.
+- Fixed: since July 16, CurseForge's download servers want an API key, and the app never sent it, so Live Scan couldn't download CurseForge files. Both Live Scan and the new exports send it now, only to CurseForge's servers.
+- Tested: 8 new Rust tests (108 pass). The 50-mod Fabric pack exported as an instance zip and imported into the test Prism: 50 mods, all shown as from Modrinth. Both mixed .mrpacks exported and every file checked. The dialog, the blocked-mods list and the setting were tested in the browser with three sample blocked mods.
+- Not tested: CurseForge downloads, blocked mods with real files, Prism importing the mixed .mrpacks, launching.
+- Next: AdaghastTheMad tries the three options on a mixed pack in the app.
 
 ### 2026-12-01 (Mac download fix)
 - AdaghastTheMad reported that the Mac .dmg said the app "is damaged and can't be opened". Cause: the build only signed the program file inside the app, not the whole app, and macOS refuses such apps when they come from the internet. This Mac has that check turned off, so it never showed here.

@@ -4,7 +4,7 @@ Nov 23, 2026 · @AdaghastTheMad
 
 ## Overview
 
-Modpack Planner is a local web app for designing Minecraft modpacks as metadata only: you pick mods, see how they depend on each other, and export a pack file a launcher can install. No mod jar is ever downloaded by the app.
+Modpack Planner is a local web app for designing Minecraft modpacks as metadata only: you pick mods, see how they depend on each other, and export a pack file a launcher can install. By default no mod jar is downloaded by the app; the Prism instance zip and the two mixed .mrpack exports (and Live Scan) download jars when you pick them.
 
 **Goals**
 
@@ -157,7 +157,7 @@ Genre payloads are left to you; the payload editor should make building them fro
 
 ## Import and export
 
-Every export is metadata only: launchers download the mods when they install the pack, so the app never touches a jar.
+Exports are metadata only by default: launchers download the mods when they install the pack. Three opt-in exports for mixed packs download jars, with a size estimate shown first: a Prism instance zip (every file inside), an .mrpack that links CurseForge files by their download URL, and an .mrpack that carries the CurseForge files inside it.
 
 | Format | Sources it can hold | Installs in | Notes |
 | --- | --- | --- | --- |

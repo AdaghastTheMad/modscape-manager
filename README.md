@@ -252,9 +252,24 @@ Dismissed rows are saved with the pack and can be undone. The **N dismissed** li
 | **CurseForge zip** | CurseForge-sourced files, plus overrides | CurseForge app, Prism |
 | **packwiz** | Both sites mixed (one `.pw.toml` per file), overrides at the root | packwiz-installer, git-based packs |
 | **Markdown / CSV** | A readable list: name, type, version, site, link, category | Pack pages, spreadsheets |
+| **Prism (mixed): Instance zip** | A whole Prism instance with every mod file inside, both sites mixed | Your own computers, friends you share with directly |
+| **Prism (mixed): mrpack + CF links** | Modrinth files as usual, CurseForge files by their CurseForge download link | Prism Launcher |
+| **Prism (mixed): mrpack + CF jars** | Modrinth files as usual, CurseForge files carried inside | Prism Launcher |
 | **Planner project** | Everything (`.json`) | Backups, sharing, git |
 
-Every format except the project file also has a **hosted server** variant. Mods CurseForge has no side information for are kept, and listed so you can check them.
+Every format except the project file and the instance zip also has a **hosted server** variant. Mods CurseForge has no side information for are kept, and listed so you can check them.
+
+### Prism (mixed) exports
+
+The other formats hold only metadata: the launcher downloads the mods when it installs the pack. The three **Prism (mixed)** options are for packs that use both Modrinth and CurseForge, and they download files when you export:
+
+- **Instance zip** downloads every file and puts it in the zip, with Prism's own metadata for each mod, so Prism can check them for updates. It imports without downloading any mods.
+- **mrpack + CF links** downloads each CurseForge file once, only to work out the hash the format needs. The pack holds links, not files. Only launchers that send their own CurseForge key with downloads can install it.
+- **mrpack + CF jars** downloads the CurseForge files and carries them inside the pack (`overrides/mods/`).
+
+The dialog shows how much it will download first, and files already downloaded are reused. CurseForge files need a CurseForge API key in Settings. The instance zip and the jars option contain the mod files themselves and the links option points at CurseForge's servers, so none of the three is for public sharing. These options are tested with Prism Launcher only; Prism asks you to confirm the CurseForge or bundled files when you import.
+
+**Mods whose authors block downloads by other apps** can't be fetched or linked. The Export dialog lists them: tick the ones to include (Shift+click ticks a range, **Include all** ticks every one), download their files by hand from their CurseForge pages, and pick the folder you saved them in. Files are matched by their contents. Unticked mods are left out, and the export says which. **Settings → Blocked mod inclusions** decides which of them start ticked: none (**Always ask**, the default), the ones you included before (**Auto-include mods I've approved before**), or all of them (**Auto-include all**). The mods you've included before are listed there, and you can remove them one by one or all at once.
 
 Datapacks go to Paxi's global folder (`config/paxi/datapacks/`) in `.mrpack` and packwiz exports. In CurseForge zips the launcher chooses: Prism puts them in `datapacks/`, which Paxi 5.1.3+ also loads.
 

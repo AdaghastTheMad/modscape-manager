@@ -38,6 +38,14 @@ pub struct CacheStats {
 }
 
 /// Current time as RFC 3339 UTC (seconds precision), without a date crate.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlockedApproval {
+    pub project_id: String,
+    pub name: String,
+    pub at: String,
+}
+
 pub fn now_iso() -> String {
     iso_from_secs(now_secs())
 }
@@ -250,6 +258,30 @@ impl Db {
         self.meta_set("manual_links", &serde_json::to_string(&l).unwrap())
     }
 
+    /// CurseForge mods (project id) the user chose to bundle although their
+    /// authors block downloads by other apps, with the name and date (all packs).
+    pub fn blocked_approvals(&self) -> AppResult<Vec<BlockedApproval>> {
+        Ok(self.meta_get("blocked_approvals")?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default())
+    }
+    pub fn approve_blocked(&self, items: &[BlockedApproval]) -> AppResult<()> {
+        let mut l = self.blocked_approvals()?;
+        for it in items {
+            l.retain(|x| x.project_id != it.project_id);
+            l.push(it.clone());
+        }
+        l.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        self.meta_set("blocked_approvals", &serde_json::to_string(&l).unwrap())
+    }
+    /// Forgets one approval, or every one when `project_id` is None.
+    pub fn forget_blocked(&self, project_id: Option<&str>) -> AppResult<()> {
+        let mut l = self.blocked_approvals()?;
+        match project_id {
+            Some(id) => l.retain(|x| x.project_id != id),
+            None => l.clear(),
+        }
+        self.meta_set("blocked_approvals", &serde_json::to_string(&l).unwrap())
+    }
+
     pub fn meta_set(&self, key: &str, value: &str) -> AppResult<()> {
         self.with(|c| c.execute("INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value=?2", params![key, value]).map(|_| ()))
     }
@@ -294,6 +326,20 @@ impl Db {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn blocked_approvals_round_trip() {
+        let db = super::Db::memory();
+        assert!(db.blocked_approvals().unwrap().is_empty());
+        let a = |id: &str, name: &str| super::BlockedApproval { project_id: id.into(), name: name.into(), at: "2026-12-02".into() };
+        db.approve_blocked(&[a("2", "Zeta"), a("1", "alpha")]).unwrap();
+        db.approve_blocked(&[a("2", "Zeta")]).unwrap();
+        assert_eq!(db.blocked_approvals().unwrap().iter().map(|x| x.project_id.as_str()).collect::<Vec<_>>(), vec!["1", "2"], "no duplicates, sorted by name");
+        db.forget_blocked(Some("1")).unwrap();
+        assert_eq!(db.blocked_approvals().unwrap().len(), 1);
+        db.forget_blocked(None).unwrap();
+        assert!(db.blocked_approvals().unwrap().is_empty());
+    }
+
     use super::*;
     use crate::model::tests::{entry, pack};
 

@@ -236,3 +236,8 @@ body.split-dragging .split-handle::after { background: var(--tooltip-purple); }
 /* Paths wrap at their slashes, and anywhere if one part is still too long. */
 .path-text { overflow-wrap: anywhere; }
 .mc-modal code, .mc-notice code { overflow-wrap: anywhere; }
+
+/* Export dialog: "Prism (mixed)" sub-tabs and blocked mods */
+.export-subtabs { padding: 6px 0 0 12px; }
+.mc-modal .mc-tabs--under .mc-tab { white-space: nowrap; }
+.ok-text { color: var(--emerald); }

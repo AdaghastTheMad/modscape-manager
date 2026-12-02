@@ -106,8 +106,16 @@ export interface AddPlan {
 export type ResetArea = "packs" | "payloads" | "templates" | "links" | "cache" | "scanCache" | "curseforgeKey";
 export interface ScanEstimate { files: number; downloadBytes: number; cached: number; unavailable: string[] }
 export interface ScanReport { jars: number; modIds: number; issues: Issue[]; notes: string[]; skipped: string[] }
-export type ExportFormat = "mrpack" | "curseforgeZip" | "packwiz" | "markdown" | "csv";
-export interface ExportFile { key: string; name: string; source: Source; kind: EntryKindT; path: string; projectId: string; fileId: string; versionNumber: string; url: string; size: number; distributionBlocked: boolean }
+export type JarFormat = "prismInstance" | "mrpackHybridLinks" | "mrpackHybridBundled";
+export type ExportFormat = "mrpack" | "curseforgeZip" | "packwiz" | "markdown" | "csv" | JarFormat;
+export const JAR_FORMATS: JarFormat[] = ["prismInstance", "mrpackHybridLinks", "mrpackHybridBundled"];
+export const isJarFormat = (f: string): f is JarFormat => (JAR_FORMATS as string[]).includes(f);
+export interface BlockedFile { key: string; name: string; projectId: string; versionNumber: string; fileName: string; pageUrl: string; sha1?: string | null; have: boolean }
+export interface JarEstimate { files: number; downloadBytes: number; cached: number; hasCfKey: boolean; blocked: BlockedFile[]; unavailable: string[] }
+export interface JarChoices { includeBlocked: string[]; allowMissing: boolean }
+export interface JarExportDone { path: string; notes: string[]; bundled: number; linkedCurseforge: number }
+export interface BlockedApproval { projectId: string; name: string; at: string }
+export interface ExportFile { key: string; name: string; source: Source; kind: EntryKindT; path: string; projectId: string; fileId: string; versionNumber: string; url: string; size: number; distributionBlocked: boolean; bundled?: boolean }
 export interface Excluded { key: string; name: string; reason: string }
 export interface ExportProblem { severity: Severity; message: string; fixes: Fix[]; fixLabel?: string | null }
 export interface ExportPlan { format: ExportFormat; files: ExportFile[]; excluded: Excluded[]; problems: ExportProblem[]; loaderLabel: string; canExport: boolean; overrides: number; server: boolean }
@@ -241,6 +249,12 @@ export const api = {
   importPayloads: () => call<ImportedPayloads | null>("import_payloads"),
   exportPlan: (pack: Pack, format: ExportFormat, options: ExportOptions = {}) => call<ExportPlan>("export_plan", { pack, format, options }),
   exportPack: (pack: Pack, format: ExportFormat, options: ExportOptions = {}) => call<string | null>("export_pack", { pack, format, options }),
+  jarEstimate: (pack: Pack, format: JarFormat, options: ExportOptions = {}) => call<JarEstimate>("jar_estimate", { pack, format, options }),
+  exportPackJars: (pack: Pack, format: JarFormat, options: ExportOptions, choices: JarChoices) => call<JarExportDone | null>("export_pack_jars", { pack, format, options, choices }),
+  jarsFromFolder: (wanted: string[]) => call<string[] | null>("jars_from_folder", { wanted }),
+  blockedApprovals: () => call<BlockedApproval[]>("blocked_approvals"),
+  approveBlocked: (items: BlockedApproval[]) => call<void>("approve_blocked", { items }),
+  forgetBlocked: (projectId: string | null) => call<void>("forget_blocked", { projectId }),
   importPackFile: () => call<ImportReport | null>("import_pack_file"),
   importPrismInstance: () => call<ImportReport | null>("import_prism_instance"),
   cacheStats: () => call<CacheStats>("cache_stats"),

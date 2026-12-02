@@ -146,8 +146,8 @@ export function Select({ label, children, ...rest }: SelectHTMLAttributes<HTMLSe
 }
 
 // ---------- Tabs (WAI-ARIA tabs: arrow keys move between tabs) ----------
-export function Tabs<T extends string>({ tabs, value, onChange, label, underline }:
-  { tabs: { id: T; label: ReactNode; disabled?: boolean }[]; value: T; onChange: (v: T) => void; label: string; underline?: boolean }) {
+export function Tabs<T extends string>({ tabs, value, onChange, label, underline, size }:
+  { tabs: { id: T; label: ReactNode; disabled?: boolean; title?: string }[]; value: T; onChange: (v: T) => void; label: string; underline?: boolean; size?: "small" }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const enabled = tabs.map((t, i) => (t.disabled ? -1 : i)).filter((i) => i >= 0);
   const onKey = (e: KeyboardEvent, i: number) => {
@@ -160,10 +160,10 @@ export function Tabs<T extends string>({ tabs, value, onChange, label, underline
     if (next !== undefined) { e.preventDefault(); if (tabs[next].id !== value) uiClick(); refs.current[next]?.focus(); onChange(tabs[next].id); }
   };
   return (
-    <div role="tablist" aria-label={label} className={cx("mc-tabs", underline && "mc-tabs--under")}>
+    <div role="tablist" aria-label={label} className={cx("mc-tabs", underline && "mc-tabs--under", size === "small" && "mc-tabs--small")}>
       {tabs.map((t, i) => (
         <button key={t.id} ref={(el) => { refs.current[i] = el; }} role="tab" type="button" className="mc-tab"
-          aria-selected={t.id === value} tabIndex={t.id === value ? 0 : -1} disabled={t.disabled}
+          aria-selected={t.id === value} tabIndex={t.id === value ? 0 : -1} disabled={t.disabled} title={t.title}
           onClick={() => onChange(t.id)} onKeyDown={(e) => onKey(e, i)}>
           {t.label}
         </button>

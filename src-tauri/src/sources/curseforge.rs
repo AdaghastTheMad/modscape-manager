@@ -402,6 +402,12 @@ impl CurseForge {
         self.key().await.map(|_| ())
     }
 
+    /// The key for CurseForge CDN downloads (`jars.rs`), when there is one.
+    /// Crate-only: it goes into a request header and nowhere else.
+    pub(crate) async fn cdn_key(&self) -> Option<String> {
+        self.key().await.ok()
+    }
+
     async fn key(&self) -> AppResult<String> {
         if let Some(k) = self.key.lock().unwrap().clone() {
             return Ok(k);

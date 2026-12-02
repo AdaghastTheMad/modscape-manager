@@ -601,6 +601,14 @@ impl Cache {
         let b = std::fs::read(self.dir.join(format!("{sha1}.jar"))).ok()?;
         (sha1_hex(&b) == sha1).then_some(b)
     }
+    pub fn path(&self, sha1: &str) -> std::path::PathBuf {
+        self.dir.join(format!("{sha1}.jar"))
+    }
+    /// The cached file's path, only when its contents still match the sha1.
+    pub fn verified_path(&self, sha1: &str) -> Option<std::path::PathBuf> {
+        let p = self.path(sha1);
+        (!sha1.is_empty() && file_sha1(&p).ok()? == sha1).then_some(p)
+    }
     pub fn put(&self, sha1: &str, bytes: &[u8]) -> AppResult<()> {
         std::fs::create_dir_all(&self.dir).map_err(|e| AppError::Storage(e.to_string()))?;
         std::fs::write(self.dir.join(format!("{sha1}.jar")), bytes).map_err(|e| AppError::Storage(e.to_string()))
@@ -615,6 +623,28 @@ impl Cache {
         }
         Ok(())
     }
+}
+
+/// Feeds a file to `f` in 64 KB pieces.
+pub fn read_chunks(p: &std::path::Path, mut f: impl FnMut(&[u8])) -> std::io::Result<()> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(p)?;
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            return Ok(());
+        }
+        f(&buf[..n]);
+    }
+}
+
+/// sha1 of a file on disk, streamed.
+pub fn file_sha1(p: &std::path::Path) -> std::io::Result<String> {
+    use sha1::Digest;
+    let mut h = sha1::Sha1::new();
+    read_chunks(p, |c| h.update(c))?;
+    Ok(h.finalize().iter().map(|x| format!("{x:02x}")).collect())
 }
 
 pub fn sha1_hex(b: &[u8]) -> String {
