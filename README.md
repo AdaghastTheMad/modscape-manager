@@ -152,7 +152,7 @@ The sites' dependency lists aren't the whole story: mods also declare requiremen
 | 3 | **Fixes** | Remove the clashing mod, or add a missing one (when its mod id is a Modrinth project). Each fix is undoable; scan again to check. |
 
 > [!NOTE]
-> Live Scan is the only part of the app that opens mod jars, and it's opt-in. Downloaded jars stay in the app's scan cache; clear them under **Settings → Danger zone → Live Scan downloads**.
+> Live Scan is the only part of the app that opens mod jars, and it's opt-in. Downloaded jars stay in the app's own folder (also the ones the Prism (mixed) exports downloaded and the ones you added by hand), so they aren't fetched again; clear them under **Settings → Cache → Clear downloaded files**. That deletes only those files.
 
 ## Payloads
 
@@ -269,7 +269,7 @@ The other formats hold only metadata: the launcher downloads the mods when it in
 
 The dialog shows how much it will download first, and files already downloaded are reused. CurseForge files need a CurseForge API key in Settings. The instance zip and the jars option contain the mod files themselves and the links option points at CurseForge's servers, so none of the three is for public sharing. These options are tested with Prism Launcher only; Prism asks you to confirm the CurseForge or bundled files when you import.
 
-**Mods whose authors block downloads by other apps** can't be fetched or linked. The Export dialog lists them: tick the ones to include (Shift+click ticks a range, **Include all** ticks every one), download their files by hand from their CurseForge pages, and pick the folder you saved them in. Files are matched by their contents. Unticked mods are left out, and the export says which. **Settings → Blocked mod inclusions** decides which of them start ticked: none (**Always ask**, the default), the ones you included before (**Auto-include mods I've approved before**), or all of them (**Auto-include all**). The mods you've included before are listed there, and you can remove them one by one or all at once. *This part hasn't been tested with real blocked mods yet.*
+**Mods whose authors block downloads by other apps** can't be fetched or linked. The Export dialog lists them: tick the ones to include (Shift+click ticks a range, **Include all** ticks every one), download their files by hand from their CurseForge pages, and pick the folder you saved them in. Files are matched by their contents and copied into the app's own folder, so the next export doesn't need that folder again. Unticked mods are left out, and the export says which. **Settings → Blocked mod inclusions** decides which of them start ticked: none (**Always ask**, the default), the ones you included before (**Auto-include mods I've approved before**), or all of them (**Auto-include all**). The mods you've included before are listed there, and you can remove them one by one or all at once.
 
 Datapacks go to Paxi's global folder (`config/paxi/datapacks/`) in `.mrpack` and packwiz exports. In CurseForge zips the launcher chooses: Prism puts them in `datapacks/`, which Paxi 5.1.3+ also loads.
 

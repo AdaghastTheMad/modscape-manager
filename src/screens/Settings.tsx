@@ -225,7 +225,9 @@ function BlockedModsSection() {
 function CacheSection() {
   const [stats, setStats] = useState<CacheStats | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.cacheStats().then(setStats, () => {}); }, []);
+  const [jars, setJars] = useState<[number, number] | null>(null);
+  const [jarBusy, setJarBusy] = useState(false);
+  useEffect(() => { api.cacheStats().then(setStats, () => {}); api.scanCacheStats().then(setJars, () => {}); }, []);
   const mb = stats ? (stats.bytes / 1024 / 1024).toFixed(1) : "?";
   return (
     <Panel title="Cache">
@@ -235,6 +237,13 @@ function CacheSection() {
           {stats && <> Currently {stats.entries} item{stats.entries === 1 ? "" : "s"}, {mb} MB.</>}
         </p>
         <Button disabled={busy} onClick={async () => { setBusy(true); try { setStats(await api.clearCache()); } finally { setBusy(false); } }}>Clear cache</Button>
+      </div>
+      <div className="row" style={{ justifyContent: "space-between", marginTop: 10 }}>
+        <p className="muted" style={{ margin: 0 }}>
+          Downloaded mod files: the jars Live Scan and the Prism (mixed) exports downloaded, and the files you added by hand for blocked mods. They're kept, by their contents, so the next scan or export doesn't fetch them again.
+          {jars && <> Currently {jars[0]} file{jars[0] === 1 ? "" : "s"}, {(jars[1] / 1024 / 1024).toFixed(1)} MB.</>} Clearing them changes nothing else; blocked mods' files then need adding by hand again.
+        </p>
+        <Button disabled={jarBusy || !jars?.[0]} onClick={async () => { setJarBusy(true); try { await api.clearScanCache(); setJars(await api.scanCacheStats()); } finally { setJarBusy(false); } }}>Clear downloaded files</Button>
       </div>
     </Panel>
   );
@@ -247,7 +256,7 @@ const AREAS: { id: ResetArea | "prefs"; label: string; what: string }[] = [
   { id: "templates", label: "Override templates", what: "every template and its files, the trash folder included" },
   { id: "links", label: "Remembered site links", what: "the Modrinth ↔ CurseForge links you confirmed" },
   { id: "cache", label: "Cache", what: "saved API answers and icons (they're fetched again as needed)" },
-  { id: "scanCache", label: "Live Scan downloads", what: "the mod jars Live Scan downloaded (fetched again on the next scan)" },
+  { id: "scanCache", label: "Downloaded mod files", what: "the mod jars Live Scan and the Prism (mixed) exports downloaded, and files added by hand for blocked mods (fetched again when needed; blocked ones need adding again)" },
   { id: "curseforgeKey", label: "CurseForge key", what: "the key in your system keychain (you can add it again)" },
   { id: "prefs", label: "Interface settings", what: "the toggles on this page, the interface size and pane widths, back to their defaults" },
 ];
