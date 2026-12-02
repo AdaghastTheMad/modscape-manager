@@ -603,7 +603,26 @@ struct FingerprintMatch {
     file: File,
 }
 
+/// Marks every file blocked when the mod's author turned third-party
+/// distribution off. CurseForge's API still gives such files a download link,
+/// so the link alone doesn't tell (found Dec 2 2026 on Entity Culling, Corail
+/// Tombstone and others); the mod's own setting is what counts.
+pub fn apply_distribution(versions: &mut [Version], allow_mod_distribution: Option<bool>) {
+    if allow_mod_distribution == Some(false) {
+        for v in versions {
+            v.distribution_blocked = true;
+        }
+    }
+}
+
 impl CurseForge {
+    /// The mod's "allow distribution" setting (None when it can't be read; files then keep their own check).
+    async fn allows_distribution(&self, id: u64, force: bool) -> Option<bool> {
+        let req = self.get(&format!("/v1/mods/{id}")).await.ok()?;
+        let (env, _) = self.fetcher.fetch_json::<Envelope<Mod>>(req, DAY, force, NAME, status_help(NAME)).await.ok()?;
+        env.data.allow_mod_distribution
+    }
+
     /// Files whose fingerprint matches exactly (fingerprint → version).
     pub async fn by_fingerprints(&self, fps: &[u32]) -> AppResult<HashMap<u32, Version>> {
         let mut out = HashMap::new();
@@ -652,6 +671,9 @@ impl Catalog for CurseForge {
                 Err(e) => return Err(e),
             }
         }
+        if !out.is_empty() {
+            apply_distribution(&mut out, self.allows_distribution(id, force).await);
+        }
         Ok(out)
     }
 
@@ -673,7 +695,7 @@ impl Catalog for CurseForge {
             Err(e) => return Err(e),
         };
         let tags = crate::resolve::kind_loaders(kind, loader);
-        Ok(files
+        let mut out: Vec<Version> = files
             .into_iter()
             .filter(|f| f.is_available && !f.is_server_pack)
             .map(|f| {
@@ -681,14 +703,22 @@ impl Catalog for CurseForge {
                 v.loaders = tags.iter().map(|s| s.to_string()).collect();
                 v
             })
-            .collect())
+            .collect();
+        if !out.is_empty() {
+            apply_distribution(&mut out, self.allows_distribution(id, force).await);
+        }
+        Ok(out)
     }
 
     async fn version(&self, id: &str, force: bool) -> AppResult<Option<Version>> {
         let Some(fid) = parse_id(id) else { return Ok(None) };
         let req = self.post("/v1/mods/files", serde_json::json!({ "fileIds": [fid] })).await?;
         let (env, _) = self.fetcher.fetch_json::<Envelope<Vec<File>>>(req, 7 * DAY, force, NAME, status_help(NAME)).await?;
-        Ok(env.data.into_iter().find(|f| f.id == fid).map(File::into_version))
+        let Some(f) = env.data.into_iter().find(|f| f.id == fid) else { return Ok(None) };
+        let mod_id = f.mod_id;
+        let mut v = [f.into_version()];
+        apply_distribution(&mut v, self.allows_distribution(mod_id, force).await);
+        Ok(v.into_iter().next())
     }
 
     async fn projects(&self, ids: &[String], force: bool) -> AppResult<Vec<ProjectInfo>> {
@@ -706,6 +736,20 @@ impl Catalog for CurseForge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mod_setting_blocks_files_that_still_have_a_link() {
+        let file = |url: Option<&str>| File { id: 1, mod_id: 2, download_url: url.map(String::from), ..serde_json::from_str::<File>(r#"{"id":1,"modId":2}"#).unwrap() };
+        let mut vs = vec![file(Some("https://edge.forgecdn.net/files/1/2/a.jar")).into_version()];
+        assert!(!vs[0].distribution_blocked, "has a link");
+        apply_distribution(&mut vs, Some(true));
+        assert!(!vs[0].distribution_blocked);
+        apply_distribution(&mut vs, None);
+        assert!(!vs[0].distribution_blocked, "unknown setting: the link decides");
+        apply_distribution(&mut vs, Some(false));
+        assert!(vs[0].distribution_blocked, "the author turned distribution off");
+        assert!(file(None).into_version().distribution_blocked, "no link is still blocked");
+    }
 
     #[test]
     fn parses_recorded_search() {

@@ -6,11 +6,17 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 - **Version:** 0.2.1 released. Public on GitHub, MIT. M21 is on `master` (not in a release yet).
 - **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1) and M21: three "Prism (mixed)" exports for packs that use both sites (instance zip, .mrpack with CurseForge links, .mrpack with the CurseForge files inside), the Blocked mod inclusions setting, and CurseForge downloads working again in Live Scan. AdaghastTheMad tested all three in Prism: import, launch and update check work.
-- **Not tested yet (open, circle back later):** the blocked-mods list in Export → Prism (mixed) with real files. `scripts/find-blocked-cf.sh` found no blocked mods among the top 700 NeoForge and Fabric 1.21.1 mods. It now reports two signals, the mod's own setting and a file without a download link, to tell "none are blocked" apart from a detection bug. The Linux .AppImage on a Linux desktop. The Windows installer beyond GitHub's test machine and the friend's PC.
+- **Not tested yet:** the blocked-mods list in Export → Prism (mixed) with real files, now that the app recognises blocked mods (hotfix Dec 2). The Linux .AppImage on a Linux desktop. The Windows installer beyond GitHub's test machine and the friend's PC.
 - **Later:** text-only scaling (deferred from M16).
-- **Next step:** run `scripts/find-blocked-cf.sh 1.21.1 neoforge 300` once more and read its last line (the two counts).
+- **Next step:** open the pack with Corail Tombstone in it, and check that Export → Prism (mixed) → Instance zip lists it under "Blocked mods".
 
 ## Log
+
+### 2026-12-02 (hotfix: blocked CurseForge mods)
+- AdaghastTheMad's run of `scripts/find-blocked-cf.sh` found 5 of the top 300 NeoForge 1.21.1 mods with downloads by other apps turned off: Entity Culling, Not Enough Animations, Skin Layers 3D, Corail Tombstone and Structory. CurseForge still gives their files a download link, so the app took them for normal mods and downloaded them in the new exports.
+- Fixed: the app now reads each CurseForge mod's own setting, and treats every file of a mod with downloads turned off as blocked. Such mods are never downloaded automatically, in exports or in Live Scan. They show up in the Export dialog's "Blocked mods" list, and the pack's checks warn about them.
+- 1 new Rust test (109 pass). Not tried in the app yet.
+- Next: AdaghastTheMad checks that Corail Tombstone appears under "Blocked mods" in Export → Prism (mixed).
 
 ### 2026-12-02 (blocked mods: open item)
 - AdaghastTheMad ran `scripts/find-blocked-cf.sh` on the top 700 NeoForge and Fabric 1.21.1 mods: none came up as blocked. Either none of them are, or the app misreads blocked files.
