@@ -232,12 +232,15 @@ function FilterMenu({ value, onChange }: { value: ListFilter; onChange: (f: List
 }
 
 const SEARCH_HELP = [
-  "Words match name, tags, notes and categories.",
-  "#word: tags only, the mod's own (e.g. #technology) and yours",
-  "@m / @modrinth, @c / @curseforge: the site in use",
-  "@both / @one: linked on both sites, or one only",
-  "@word: the mod's name, e.g. @create",
-  "-word, -#tag, -@cf: leave those out",
+  "Words match name, mod id, type, tags and notes.",
+  "!m / !modrinth, !c / !curseforge: the site in use; !both / !one: sites linked",
+  "@word: the mod's name only, e.g. @create",
+  "#word: tags, the mod's own (e.g. #technology) and yours",
+  "$word: your notes on the mod",
+  "%shader, %resourcepack, %datapack, %mod, %library: the type",
+  "^you, ^dependency, ^payload: how it got into the pack",
+  "&word: the mod id, e.g. &sodium",
+  "-word, -#tag, -!c: leave those out",
 ];
 
 export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onRemove, undo, notice, onFix, onRecheck, onSuggest, onDismiss, onMatchAll, matching, adding, onCrossCheck, view, onView, graph, grouping, onGrouping, onDropPayload, onDropHit, onSaveAsPayload, updates, overrides, overrideAlerts, onLiveScan, filter, onFilter, filterRef, hiddenIssues, onDismissIssues, onRestoreIssues, onFixMany, onDismissSuggestions, onRestoreSuggestions, matches, filtering, listView, onListView }: {
@@ -349,7 +352,7 @@ export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onR
           title={`${errs} error${errs === 1 ? "" : "s"}, ${warns} warning${warns === 1 ? "" : "s"}: back to the checks at the top`}>{chip} ↑</button>
       )}
       <input ref={filterRef} className="mc-input grow" type="search" value={filter} placeholder={`Find in this pack (${IS_MAC ? "⌘F" : "Ctrl+F"})`}
-        aria-label="Find in this pack: name, tag, note or category; #tag, @site and -word work too"
+        aria-label="Find in this pack: name, mod id, tag or note; prefixes such as !site, @name, #tag and $note narrow it, -word leaves out"
         onChange={(e) => onFilter(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (filter) onFilter(""); else e.currentTarget.blur(); } }} />
       <Tooltip name="Search tips" lines={SEARCH_HELP} placement="below">

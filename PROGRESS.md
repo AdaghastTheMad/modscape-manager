@@ -9,9 +9,17 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Not tested yet:** the Linux .AppImage on a Linux desktop; the Windows installer beyond GitHub's test machine and the friend's PC. AdaghastTheMad plans to test both soon.
 - **Later:** text-only scaling (deferred from M16).
 - **Built, waiting for AdaghastTheMad's review:** M22 (finding mods in a pack, Filter and Sort, one-scroll list, Linux scrollbars, pack details and notes). On `master`, not in a release yet.
-- **Next step:** type `#tech` and then `@m` into a pack's "Find in this pack" box.
+- **Next step:** type `!c`, `@sodium` and `$` followed by a word from a mod's notes into a pack's "Find in this pack" box.
 
 ## Log
+
+### 2026-12-03 (search prefixes reworked)
+- AdaghastTheMad asked for one symbol per kind of search, close to how recipe viewers work, with `@` for mod names only. Plain words still search names, mod ids, types, tags and notes.
+- The symbols, in number-row order: `!` site (`!m`, `!c`, `!both`, `!one`), `@` mod name, `#` tags (the mod's own and yours), `$` your notes on the mod, `%` type (`%shader`, `%resourcepack`, `%datapack`, `%mod`, `%library`), `^` how it got into the pack (`^you`, `^dependency`, `^payload`), `&` mod id (`&sodium`). `-` still leaves things out.
+- Sites moved from `@` to `!`, so typing a mod name after `@` no longer flips to a site part-way (`@b` used to mean "linked on both sites"). For `!`, `%` and `^` the start of a word is enough, and a word they don't know is ignored instead of hiding everything.
+- Updated the search tips (?), the search box's label and the README table.
+- Tested in the browser on the 150-mod pack with every symbol, partial words, unknown words and `-`; also typed into the search box (`@bo` gives 3, `^dep %lib` gives 31). The pack is Modrinth-only mods, so `!c` and `%shader` were only seen giving 0. Not tried in the desktop app.
+- Next: AdaghastTheMad tries `!c`, `@sodium` and `$` with a word from a mod's notes.
 
 ### 2026-12-03 (M22 review fix: # and @ search)
 - AdaghastTheMad reviewed M22: scrolling, notes and filters work. `#` and `@` searches showed nothing at all.

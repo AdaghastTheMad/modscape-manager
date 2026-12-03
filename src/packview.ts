@@ -5,40 +5,55 @@ import { isLibrary, prettyCategory, type Pack, type PackEntry } from "./model";
 
 // ---------------------------------------------------------------- search syntax
 /**
- * Words match name, slug, type, notes, tags and categories. `#word` matches
- * tags only: the mod's own (Modrinth categories, e.g. "technology") and yours.
- * `@` + the start of a site word picks the site in use (`@m`, `@mr`,
- * `@modrinth`, `@c`, `@cf`, `@curseforge`) or the sites linked (`@both`,
- * `@one`); any other `@word` matches the mod's name or slug. A leading `-` excludes.
+ * Plain words match name, mod id, type, notes and tags. A prefix, in number-row
+ * order, looks at one thing only (a leading `-` excludes):
+ *   !site  the site in use (`!m`, `!c`) or the sites linked (`!both`, `!one`)
+ *   @name  the mod's name          #tag   its tags: the mod's own and yours
+ *   $note  your notes on the mod   %type  mod, resource pack, shader, datapack, library
+ *   ^why   how it got in (you, dependency, payload)    &id   the mod id (slug)
+ * For `!`, `%` and `^` the start of a word is enough; a word they don't know is
+ * skipped, so it never empties the list.
  */
-export interface Query { words: string[]; not: string[]; tags: string[]; notTags: string[]; sites: SiteTerm[]; notSites: SiteTerm[]; mods: string[]; notMods: string[] }
 export type SiteTerm = "modrinth" | "curseforge" | "both" | "one";
-const SITE_WORDS: [string, SiteTerm][] = [["modrinth", "modrinth"], ["mr", "modrinth"], ["curseforge", "curseforge"], ["cf", "curseforge"], ["both", "both"], ["one", "one"]];
+export type KindTerm = EntryKindT | "library";
+export type ReasonTerm = PackEntry["reason"];
+type Field = "name" | "tag" | "note" | "id";
+interface Term { field: "word" | Field | "site" | "kind" | "reason"; value: string; not: boolean }
+export interface Query { terms: Term[] }
 
-/** The site term `@x` stands for, when x starts a site word (unambiguously). */
-export function siteTerm(x: string): SiteTerm | null {
-  const hits = new Set(SITE_WORDS.filter(([w]) => w.startsWith(x)).map(([, t]) => t));
+const SITE_WORDS: [string, SiteTerm][] = [["modrinth", "modrinth"], ["mr", "modrinth"], ["curseforge", "curseforge"], ["cf", "curseforge"], ["both", "both"], ["one", "one"]];
+const KIND_WORDS: [string, KindTerm][] = [["mod", "mod"], ["resourcepack", "resourcepack"], ["rp", "resourcepack"], ["texturepack", "resourcepack"], ["shader", "shader"], ["datapack", "datapack"], ["dp", "datapack"], ["library", "library"]];
+const REASON_WORDS: [string, ReasonTerm][] = [["you", "user"], ["user", "user"], ["dependency", "dependency"], ["payload", "payload"]];
+
+/** What `x` stands for, when it starts exactly one kind of word in the list. */
+function pick<T>(words: [string, T][], x: string): T | null {
+  const hits = new Set(words.filter(([w]) => w.startsWith(x)).map(([, t]) => t));
   return hits.size === 1 ? [...hits][0] : null;
 }
+export const siteTerm = (x: string) => pick(SITE_WORDS, x);
+
+const PREFIX: Record<string, Field | "site" | "kind" | "reason"> = { "!": "site", "@": "name", "#": "tag", "$": "note", "%": "kind", "^": "reason", "&": "id" };
+const ENUMS = { site: SITE_WORDS, kind: KIND_WORDS, reason: REASON_WORDS } as const;
 
 export function parseQuery(q: string): Query {
-  const out: Query = { words: [], not: [], tags: [], notTags: [], sites: [], notSites: [], mods: [], notMods: [] };
+  const terms: Term[] = [];
   for (const raw of q.toLowerCase().split(/\s+/).filter(Boolean)) {
-    const neg = raw.length > 1 && raw.startsWith("-");
-    const t = neg ? raw.slice(1) : raw;
-    if (t === "#" || t === "@" || t === "") continue; // still typing
-    if (t.startsWith("#")) (neg ? out.notTags : out.tags).push(t.slice(1));
-    else if (t.startsWith("@")) {
-      const site = siteTerm(t.slice(1));
-      if (site) (neg ? out.notSites : out.sites).push(site);
-      else (neg ? out.notMods : out.mods).push(t.slice(1));
-    } else (neg ? out.not : out.words).push(t);
+    const not = raw.length > 1 && raw.startsWith("-");
+    const t = not ? raw.slice(1) : raw;
+    const field = PREFIX[t[0]];
+    if (!field) { terms.push({ field: "word", value: t, not }); continue; }
+    const rest = t.slice(1);
+    if (!rest) continue; // still typing
+    if (field === "site" || field === "kind" || field === "reason") {
+      const v = pick<string>(ENUMS[field] as [string, string][], rest);
+      if (v) terms.push({ field, value: v, not }); // unknown words are skipped
+    } else terms.push({ field, value: rest, not });
   }
-  return out;
+  return { terms };
 }
 
 const linkedBoth = (e: PackEntry) => !!e.ref.modrinthId && e.ref.curseforgeId != null;
-function siteIs(e: PackEntry, s: SiteTerm) {
+function siteIs(e: PackEntry, s: string) {
   if (s === "both") return linkedBoth(e);
   if (s === "one") return !linkedBoth(e);
   return e.ref.preferred === s;
@@ -51,13 +66,21 @@ function tagsOf(e: PackEntry): string[] {
 
 export function queryMatches(e: PackEntry, q: Query): boolean {
   const tags = tagsOf(e);
-  const hay = [e.display.name, e.display.slug, e.kind, e.notes ?? "", ...tags].join("\n").toLowerCase();
-  const mod = `${e.display.name}\n${e.display.slug}`.toLowerCase();
-  const tagHas = (t: string) => tags.some((x) => x.includes(t));
-  return q.words.every((w) => hay.includes(w)) && !q.not.some((w) => hay.includes(w))
-    && q.tags.every(tagHas) && !q.notTags.some(tagHas)
-    && q.sites.every((s) => siteIs(e, s)) && !q.notSites.some((s) => siteIs(e, s))
-    && q.mods.every((m) => mod.includes(m)) && !q.notMods.some((m) => mod.includes(m));
+  const name = e.display.name.toLowerCase(), id = e.display.slug.toLowerCase(), notes = (e.notes ?? "").toLowerCase();
+  const hay = [name, id, e.kind, notes, ...tags].join("\n");
+  const test = (t: Term): boolean => {
+    switch (t.field) {
+      case "word": return hay.includes(t.value);
+      case "name": return name.includes(t.value);
+      case "id": return id.includes(t.value);
+      case "note": return notes.includes(t.value);
+      case "tag": return tags.some((x) => x.includes(t.value));
+      case "site": return siteIs(e, t.value);
+      case "kind": return t.value === "library" ? isLibrary(e) : e.kind === t.value;
+      case "reason": return e.reason === t.value;
+    }
+  };
+  return q.terms.every((t) => test(t) !== t.not);
 }
 
 // ---------------------------------------------------------------- Filter menu

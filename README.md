@@ -86,17 +86,21 @@ Three panes: **Browse** on the left, **the pack** in the middle (as a list, a gr
 
 The bar above the mod list stays at the top while you scroll, so the whole pane scrolls as one: the checks scroll away, and the list's end is the pane's end. Once the checks are out of view, the bar shows how many errors and warnings there are; click it to go back to them.
 
-**Find in this pack** matches words against names, tags, notes and categories. It also understands:
+**Find in this pack** matches plain words against names, mod ids, types, tags and notes. A symbol in front of a word looks at one thing only:
 
 | Write | To find |
 |---|---|
-| `#worldgen` | mods with a tag containing "worldgen": the mod's own tags from its site (technology, storage, adventure…) and the ones you added |
-| `@m` or `@modrinth`, `@c` or `@curseforge` | mods using that site (the start of the word is enough) |
-| `@both`, `@one` | mods linked on both sites, or on one only |
+| `!m` or `!modrinth`, `!c` or `!curseforge` | mods using that site |
+| `!both`, `!one` | mods linked on both sites, or on one only |
 | `@create` | mods whose name contains "create" |
-| `-word`, `-#tag`, `-@c` | everything except those |
+| `#worldgen` | mods with a tag containing "worldgen": the mod's own tags from its site (technology, storage, adventure…) and the ones you added |
+| `$fresh` | mods whose notes (the ones you wrote on each mod) contain "fresh" |
+| `%shader`, `%resourcepack`, `%datapack`, `%mod`, `%library` | that type of entry |
+| `^you`, `^dependency`, `^payload` | mods you added, ones pulled in as dependencies, or ones from a payload |
+| `&sodium` | mods whose mod id contains "sodium" |
+| `-word`, `-#tag`, `-!c` | everything except those |
 
-Terms combine: `#worldgen -@c biome` finds mods tagged worldgen, not from CurseForge, that mention "biome".
+For `!`, `%` and `^` the start of the word is enough (`!c`, `%sh`, `^dep`); a word they don't recognise is ignored rather than hiding everything. Terms combine: `#worldgen -!c biome` finds mods tagged worldgen, not from CurseForge, that mention "biome".
 
 **Filter** narrows the list by site in use, sites linked, why a mod is in the pack (added by you, a dependency, from a payload), type, and a few flags: has errors or warnings, pinned to a file, has notes, has tags or none, libraries only or none. **Sort** orders each group by name (A–Z or Z–A), when it was added, downloads, when it was last updated on its site, its newest file, or how many mods depend on it. Each pack remembers its Filter and Sort on this computer. The graph dims the mods the search and Filter leave out.
 
