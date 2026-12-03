@@ -1,6 +1,6 @@
 [package]
 name = "modscape-manager"
-version = "0.2.2"
+version = "0.3.0"
 description = "Plan Minecraft modpacks as metadata, without downloading mods"
 authors = ["AdaghastTheMad"]
 license = "MIT"
