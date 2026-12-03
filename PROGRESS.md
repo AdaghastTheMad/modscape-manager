@@ -4,14 +4,19 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 
 ## Current state
 
-- **Version:** 0.2.2, released Dec 2 with installers for macOS, Windows and Linux. Public on GitHub, MIT.
-- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1) and M21 (0.2.2): three "Prism (mixed)" exports, the Blocked mod inclusions setting, clearing downloaded files on their own, and CurseForge downloads working again in Live Scan.
-- **Not tested yet:** the Linux .AppImage on a Linux desktop; the Windows installer beyond GitHub's test machine and the friend's PC. AdaghastTheMad plans to test both soon.
-- **Later:** text-only scaling (deferred from M16).
-- **Built, waiting for AdaghastTheMad's review:** M22 (finding mods in a pack, Filter and Sort, one-scroll list, Linux scrollbars, pack details and notes). On `master`, not in a release yet.
-- **Next step:** type `!c`, `@sodium` and `$` followed by a word from a mod's notes into a pack's "Find in this pack" box.
+- **Version:** 0.3.0, released Dec 3 with installers for macOS, Windows and Linux. Public on GitHub, MIT.
+- **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1), M21 (0.2.2) and M22 (0.3.0): search symbols for each field, Filter and Sort remembered per pack, more ways to group, one-scroll mod list with a sticky search bar, Linux scrollbars beside lists, pack name and description, and pack notes.
+- **Not tested yet:** the Linux .AppImage on a Linux desktop; the Windows installer beyond GitHub's test machine and the friend's PC; the Linux scrollbar change on a Linux desktop.
+- **Later:** text-only scaling (deferred from M16); the rest of the catch-up work planned for Saturday.
+- **Next step:** install the 0.3.0 .AppImage on the Linux desktop and check that the scrollbars sit beside the mod list instead of over its buttons.
 
 ## Log
+
+### 2026-12-03 (release 0.3.0)
+- AdaghastTheMad verified all of M22, including the reworked search symbols, and approved it as 0.3.0.
+- Version 0.3.0 released on GitHub with all four installers: macOS .dmg (built here, signature checked), Windows .exe, Linux .deb and .AppImage (built and checked by GitHub).
+- Untested: the .AppImage and the scrollbar change on a Linux desktop, and the Windows installer on more PCs.
+- Next: AdaghastTheMad installs the 0.3.0 .AppImage on the Linux desktop and looks at the scrollbars.
 
 ### 2026-12-03 (search prefixes reworked)
 - AdaghastTheMad asked for one symbol per kind of search, close to how recipe viewers work, with `@` for mod names only. Plain words still search names, mod ids, types, tags and notes.
