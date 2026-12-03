@@ -90,12 +90,13 @@ The bar above the mod list stays at the top while you scroll, so the whole pane 
 
 | Write | To find |
 |---|---|
-| `#worldgen` | mods with a tag containing "worldgen" |
-| `@modrinth` or `@mr`, `@curseforge` or `@cf` | mods using that site |
+| `#worldgen` | mods with a tag containing "worldgen": the mod's own tags from its site (technology, storage, adventure…) and the ones you added |
+| `@m` or `@modrinth`, `@c` or `@curseforge` | mods using that site (the start of the word is enough) |
 | `@both`, `@one` | mods linked on both sites, or on one only |
-| `-word`, `-#tag`, `-@cf` | everything except those |
+| `@create` | mods whose name contains "create" |
+| `-word`, `-#tag`, `-@c` | everything except those |
 
-Terms combine: `#worldgen -@cf biome` finds mods tagged worldgen, not from CurseForge, that mention "biome".
+Terms combine: `#worldgen -@c biome` finds mods tagged worldgen, not from CurseForge, that mention "biome".
 
 **Filter** narrows the list by site in use, sites linked, why a mod is in the pack (added by you, a dependency, from a payload), type, and a few flags: has errors or warnings, pinned to a file, has notes, has tags or none, libraries only or none. **Sort** orders each group by name (A–Z or Z–A), when it was added, downloads, when it was last updated on its site, its newest file, or how many mods depend on it. Each pack remembers its Filter and Sort on this computer. The graph dims the mods the search and Filter leave out.
 

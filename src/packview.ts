@@ -6,21 +6,33 @@ import { isLibrary, prettyCategory, type Pack, type PackEntry } from "./model";
 // ---------------------------------------------------------------- search syntax
 /**
  * Words match name, slug, type, notes, tags and categories. `#word` matches
- * tags only, `@modrinth` / `@curseforge` (or `@mr` / `@cf`) the site in use,
- * `@both` / `@one` how many sites it's linked on. A leading `-` excludes.
+ * tags only: the mod's own (Modrinth categories, e.g. "technology") and yours.
+ * `@` + the start of a site word picks the site in use (`@m`, `@mr`,
+ * `@modrinth`, `@c`, `@cf`, `@curseforge`) or the sites linked (`@both`,
+ * `@one`); any other `@word` matches the mod's name or slug. A leading `-` excludes.
  */
-export interface Query { words: string[]; not: string[]; tags: string[]; notTags: string[]; sites: SiteTerm[]; notSites: SiteTerm[] }
+export interface Query { words: string[]; not: string[]; tags: string[]; notTags: string[]; sites: SiteTerm[]; notSites: SiteTerm[]; mods: string[]; notMods: string[] }
 export type SiteTerm = "modrinth" | "curseforge" | "both" | "one";
-const SITE_WORDS: Record<string, SiteTerm> = { modrinth: "modrinth", mr: "modrinth", curseforge: "curseforge", cf: "curseforge", both: "both", one: "one" };
+const SITE_WORDS: [string, SiteTerm][] = [["modrinth", "modrinth"], ["mr", "modrinth"], ["curseforge", "curseforge"], ["cf", "curseforge"], ["both", "both"], ["one", "one"]];
+
+/** The site term `@x` stands for, when x starts a site word (unambiguously). */
+export function siteTerm(x: string): SiteTerm | null {
+  const hits = new Set(SITE_WORDS.filter(([w]) => w.startsWith(x)).map(([, t]) => t));
+  return hits.size === 1 ? [...hits][0] : null;
+}
 
 export function parseQuery(q: string): Query {
-  const out: Query = { words: [], not: [], tags: [], notTags: [], sites: [], notSites: [] };
+  const out: Query = { words: [], not: [], tags: [], notTags: [], sites: [], notSites: [], mods: [], notMods: [] };
   for (const raw of q.toLowerCase().split(/\s+/).filter(Boolean)) {
     const neg = raw.length > 1 && raw.startsWith("-");
     const t = neg ? raw.slice(1) : raw;
-    if (t.startsWith("#") && t.length > 1) (neg ? out.notTags : out.tags).push(t.slice(1));
-    else if (t.startsWith("@") && SITE_WORDS[t.slice(1)]) (neg ? out.notSites : out.sites).push(SITE_WORDS[t.slice(1)]);
-    else if (t !== "#" && t !== "@") (neg ? out.not : out.words).push(t);
+    if (t === "#" || t === "@" || t === "") continue; // still typing
+    if (t.startsWith("#")) (neg ? out.notTags : out.tags).push(t.slice(1));
+    else if (t.startsWith("@")) {
+      const site = siteTerm(t.slice(1));
+      if (site) (neg ? out.notSites : out.sites).push(site);
+      else (neg ? out.notMods : out.mods).push(t.slice(1));
+    } else (neg ? out.not : out.words).push(t);
   }
   return out;
 }
@@ -32,13 +44,20 @@ function siteIs(e: PackEntry, s: SiteTerm) {
   return e.ref.preferred === s;
 }
 
+/** Every tag a mod carries, lower-cased: its own (slug and readable name) and yours. */
+function tagsOf(e: PackEntry): string[] {
+  return [...e.tags, ...e.display.categories, ...e.display.categories.map(prettyCategory)].map((t) => t.toLowerCase());
+}
+
 export function queryMatches(e: PackEntry, q: Query): boolean {
-  const hay = [e.display.name, e.display.slug, e.kind, e.notes ?? "", ...e.tags.map((t) => `#${t}`), ...e.tags, ...e.display.categories, ...e.display.categories.map(prettyCategory)]
-    .join("\n").toLowerCase();
-  const tags = e.tags.map((t) => t.toLowerCase());
+  const tags = tagsOf(e);
+  const hay = [e.display.name, e.display.slug, e.kind, e.notes ?? "", ...tags].join("\n").toLowerCase();
+  const mod = `${e.display.name}\n${e.display.slug}`.toLowerCase();
+  const tagHas = (t: string) => tags.some((x) => x.includes(t));
   return q.words.every((w) => hay.includes(w)) && !q.not.some((w) => hay.includes(w))
-    && q.tags.every((t) => tags.some((x) => x.includes(t))) && !q.notTags.some((t) => tags.some((x) => x.includes(t)))
-    && q.sites.every((s) => siteIs(e, s)) && !q.notSites.some((s) => siteIs(e, s));
+    && q.tags.every(tagHas) && !q.notTags.some(tagHas)
+    && q.sites.every((s) => siteIs(e, s)) && !q.notSites.some((s) => siteIs(e, s))
+    && q.mods.every((m) => mod.includes(m)) && !q.notMods.some((m) => mod.includes(m));
 }
 
 // ---------------------------------------------------------------- Filter menu

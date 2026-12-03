@@ -9,9 +9,16 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Not tested yet:** the Linux .AppImage on a Linux desktop; the Windows installer beyond GitHub's test machine and the friend's PC. AdaghastTheMad plans to test both soon.
 - **Later:** text-only scaling (deferred from M16).
 - **Built, waiting for AdaghastTheMad's review:** M22 (finding mods in a pack, Filter and Sort, one-scroll list, Linux scrollbars, pack details and notes). On `master`, not in a release yet.
-- **Next step:** open a pack, type `#` plus one of your tags into "Find in this pack", then try the Filter menu.
+- **Next step:** type `#tech` and then `@m` into a pack's "Find in this pack" box.
 
 ## Log
+
+### 2026-12-03 (M22 review fix: # and @ search)
+- AdaghastTheMad reviewed M22: scrolling, notes and filters work. `#` and `@` searches showed nothing at all.
+- Cause: `#` only looked at tags added by hand, not the tags each mod comes with from its site (technology, storage…), so packs without hand-added tags matched nothing. `@` only worked once a whole word like `@modrinth` was typed; anything shorter matched nothing.
+- Fixed: `#` now matches the mod's own tags and yours, and partial words count (`#tech`). `@` works from the first letter (`@m`, `@c`, `@b`), and any other `@word` finds mods by name (`@create`).
+- Tested in the browser on the 150-mod pack, which has no hand-added tags, typing one letter at a time. Not tried in the desktop app.
+- Next: AdaghastTheMad types `#tech` and `@m` in a pack's search box.
 
 ### 2026-12-03 (M22, short day)
 - AdaghastTheMad called today a short day; this is the light work from that list. The rest is planned for Saturday.

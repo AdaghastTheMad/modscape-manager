@@ -233,9 +233,10 @@ function FilterMenu({ value, onChange }: { value: ListFilter; onChange: (f: List
 
 const SEARCH_HELP = [
   "Words match name, tags, notes and categories.",
-  "#word: tags only, e.g. #worldgen",
-  "@modrinth or @mr, @curseforge or @cf: the site in use",
+  "#word: tags only, the mod's own (e.g. #technology) and yours",
+  "@m / @modrinth, @c / @curseforge: the site in use",
   "@both / @one: linked on both sites, or one only",
+  "@word: the mod's name, e.g. @create",
   "-word, -#tag, -@cf: leave those out",
 ];
 
