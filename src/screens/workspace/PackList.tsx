@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { acceptDrag, dragged, endDrag } from "../../dnd";
 import type { Analysis, Fix, Issue, SearchHit, Severity, Suggestion } from "../../api";
 import { Button, ModIcon, Notice, Panel, Select, SourceBadge, Tabs, Tooltip } from "../../components/kit";
@@ -6,7 +6,8 @@ import { SuggestionPicker } from "./Suggestions";
 import { setPref, usePrefs } from "../../prefs";
 import { useTicks } from "../../hooks";
 import { GROUPINGS, groupKey, groupRank, groupTitle, isLibraryGroup, type Grouping } from "../../grouping";
-import { entryMatches, entryName, isLibrary, prettyCategory, type Pack, type PackEntry } from "../../model";
+import { entryName, isLibrary, prettyCategory, type Pack, type PackEntry } from "../../model";
+import { activeFilters, FLAG_LABEL, NO_FILTER, SORTS, sorter, type Flag, type ListFilter, type ListSort, type ListView } from "../../packview";
 import { IS_MAC } from "../../components/Shortcuts";
 
 
@@ -169,7 +170,76 @@ function Checks({ pack, analysis, analyzing, onFix, onSelect, onRecheck, suggest
 
 export type PackView = "list" | "graph" | "overrides";
 
-export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onRemove, undo, notice, onFix, onRecheck, onSuggest, onDismiss, onMatchAll, matching, adding, onCrossCheck, view, onView, graph, grouping, onGrouping, onDropPayload, onDropHit, onSaveAsPayload, updates, overrides, overrideAlerts, onLiveScan, filter, onFilter, filterRef, hiddenIssues, onDismissIssues, onRestoreIssues, onFixMany, onDismissSuggestions, onRestoreSuggestions }: {
+/** The Filter menu: a button that opens a small panel of choices. */
+function FilterMenu({ value, onChange }: { value: ListFilter; onChange: (f: ListFilter) => void }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc, true); };
+  }, [open]);
+  const n = activeFilters(value);
+  const set = <K extends keyof ListFilter>(k: K, v: ListFilter[K]) => onChange({ ...value, [k]: v });
+  const flag = (f: Flag, on: boolean) => {
+    // Opposite flags can't both be on.
+    const opposite: Partial<Record<Flag, Flag>> = { tagged: "untagged", untagged: "tagged", library: "notLibrary", notLibrary: "library" };
+    const rest = value.flags.filter((x) => x !== f && x !== opposite[f]);
+    set("flags", on ? [...rest, f] : rest);
+  };
+  return (
+    <div className="filter-menu" ref={wrap}>
+      <Button size="small" variant={n ? "primary" : "default"} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="dialog"
+        title="Show only some of the pack's mods">{n ? `Filter (${n})` : "Filter"} ▾</Button>
+      {open && (
+        <div className="filter-menu__panel stack" role="dialog" aria-label="Filter the pack's mods">
+          <label className="filter-menu__row"><span>Site in use</span>
+            <Select value={value.source} onChange={(e) => set("source", e.target.value as ListFilter["source"])}>
+              <option value="any">Any</option><option value="modrinth">Modrinth</option><option value="curseforge">CurseForge</option>
+            </Select>
+          </label>
+          <label className="filter-menu__row"><span>Linked on</span>
+            <Select value={value.linked} onChange={(e) => set("linked", e.target.value as ListFilter["linked"])}>
+              <option value="any">Any</option><option value="both">Both sites</option><option value="one">One site only</option>
+            </Select>
+          </label>
+          <label className="filter-menu__row"><span>In the pack because</span>
+            <Select value={value.reason} onChange={(e) => set("reason", e.target.value as ListFilter["reason"])}>
+              <option value="any">Any reason</option><option value="user">You added it</option><option value="dependency">It's a dependency</option><option value="payload">A payload added it</option>
+            </Select>
+          </label>
+          <label className="filter-menu__row"><span>Type</span>
+            <Select value={value.kind} onChange={(e) => set("kind", e.target.value as ListFilter["kind"])}>
+              <option value="any">Any</option><option value="mod">Mods</option><option value="resourcepack">Resource packs</option><option value="shader">Shaders</option><option value="datapack">Datapacks</option>
+            </Select>
+          </label>
+          <div className="filter-menu__flags">
+            {(Object.keys(FLAG_LABEL) as Flag[]).map((f) => (
+              <label key={f} className="mc-check"><input type="checkbox" checked={value.flags.includes(f)} onChange={(e) => flag(f, e.target.checked)} />{FLAG_LABEL[f]}</label>
+            ))}
+          </div>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <Button size="small" disabled={!n} onClick={() => onChange(NO_FILTER)}>Clear filters</Button>
+            <Button size="small" onClick={() => setOpen(false)}>Done</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SEARCH_HELP = [
+  "Words match name, tags, notes and categories.",
+  "#word: tags only, e.g. #worldgen",
+  "@modrinth or @mr, @curseforge or @cf: the site in use",
+  "@both / @one: linked on both sites, or one only",
+  "-word, -#tag, -@cf: leave those out",
+];
+
+export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onRemove, undo, notice, onFix, onRecheck, onSuggest, onDismiss, onMatchAll, matching, adding, onCrossCheck, view, onView, graph, grouping, onGrouping, onDropPayload, onDropHit, onSaveAsPayload, updates, overrides, overrideAlerts, onLiveScan, filter, onFilter, filterRef, hiddenIssues, onDismissIssues, onRestoreIssues, onFixMany, onDismissSuggestions, onRestoreSuggestions, matches, filtering, listView, onListView }: {
   hiddenIssues: Issue[]; onDismissIssues: (ids: string[]) => void; onRestoreIssues: (ids: string[]) => void; onFixMany: (fixes: Fix[]) => void;
   onDismissSuggestions: (ids: string[]) => void; onRestoreSuggestions: (ids: string[]) => void;
   pack: Pack; analysis: Analysis | null; analyzing: boolean; selectedKey?: string; onSelect: (k: string) => void; onRemove: (k: string) => void;
@@ -179,8 +249,11 @@ export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onR
   view: PackView; onView: (v: PackView) => void; graph: React.ReactNode;
   grouping: Grouping; onGrouping: (g: Grouping) => void;
   onDropPayload: (id: string) => void; onDropHit: (h: SearchHit) => void; onSaveAsPayload: () => void; updates: React.ReactNode; overrides: React.ReactNode; overrideAlerts: number; onLiveScan: () => void;
-  /** The pack filter (shared with the graph, which dims mods that don't match). */
+  /** The search text (shared with the graph, which dims mods that don't match). */
   filter: string; onFilter: (q: string) => void; filterRef: React.RefObject<HTMLInputElement | null>;
+  /** Search text + Filter menu: does this entry show? */
+  matches: (k: string) => boolean; filtering: boolean;
+  listView: ListView; onListView: (v: ListView) => void;
 }) {
   const by = grouping;
   const issuesByEntry = useMemo(() => {
@@ -196,14 +269,15 @@ export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onR
   const groups = useMemo(() => {
     const m = new Map<string, [string, PackEntry][]>();
     for (const [k, e] of Object.entries(pack.entries)) {
-      if (!entryMatches(e, filter)) continue;
+      if (!matches(k)) continue;
       const g = groupKey(e, by, pack);
       m.set(g, [...(m.get(g) ?? []), [k, e]]);
     }
-    for (const list of m.values()) list.sort((a, b) => a[1].display.name.localeCompare(b[1].display.name));
+    const cmp = sorter(listView.sort, analysis);
+    for (const list of m.values()) list.sort(cmp);
     // "Added by you" first; libraries, unneeded and untagged last.
     return [...m.entries()].sort((a, b) => groupRank(a[0]) - groupRank(b[0]) || a[0].localeCompare(b[0]));
-  }, [pack, by, filter]);
+  }, [pack, by, matches, listView.sort, analysis]);
   const shown = groups.reduce((n, [, list]) => n + list.length, 0);
   const count = Object.keys(pack.entries).length;
   const deps = Object.values(pack.entries).filter((e) => e.reason === "dependency").length;
@@ -214,99 +288,160 @@ export function PackList({ pack, analysis, analyzing, selectedKey, onSelect, onR
     oneSite: all.filter((e) => !e.ref.modrinthId || e.ref.curseforgeId == null).length,
   };
 
+  // List view: one scroll for the whole pane. Once the checks have scrolled away,
+  // the sticky bar shows a status chip that jumps back to them.
+  const scroller = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const [pastTop, setPastTop] = useState(false);
+  const onScroll = () => {
+    const s = scroller.current, t = top.current;
+    if (s && t) setPastTop(s.scrollTop > t.offsetHeight - 8);
+  };
+  // An instant jump (smooth scrolling isn't run everywhere), then focus on the checks summary.
+  const toChecks = () => {
+    scroller.current?.scrollTo({ top: 0 });
+    setPastTop(false);
+    top.current?.querySelector<HTMLButtonElement>(".checks__toggle")?.focus({ preventScroll: true });
+  };
+  const issues = analysis?.issues ?? [];
+  const errs = issues.filter((i) => i.severity === "error").length, warns = issues.filter((i) => i.severity === "warning").length;
+  const chip = !analysis ? "Checks" : errs + warns === 0 ? "✔ Checks" : [errs && `✖ ${errs}`, warns && `! ${warns}`].filter(Boolean).join(" · ");
+
+  const topArea = (
+    <div className="stack" ref={top}>
+      <Checks pack={pack} analysis={analysis} analyzing={analyzing} onFix={onFix} onSelect={onSelect} onRecheck={onRecheck}
+        suggestions={analysis?.suggestions ?? []} onSuggest={onSuggest} onDismiss={onDismiss} adding={adding} onLiveScan={onLiveScan}
+        hiddenIssues={hiddenIssues} onDismissIssues={onDismissIssues} onRestoreIssues={onRestoreIssues} onFixMany={onFixMany}
+        onDismissSuggestions={onDismissSuggestions} onRestoreSuggestions={onRestoreSuggestions} />
+      {updates}
+      {notice}
+      {undo && <Notice title={undo.label}><Button size="small" onClick={undo.run}>Undo</Button></Notice>}
+      {count > 0 && view !== "overrides" && (
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <span className="muted" style={{ fontSize: 12 }}>
+            {sites.modrinth} from Modrinth · {sites.curseforge} from CurseForge
+            {sites.oneSite > 0 && <> · {sites.oneSite} linked on one site only</>}
+          </span>
+          {sites.oneSite > 0 && <Button size="small" onClick={onMatchAll} disabled={matching} title="Look for each mod's copy on the other site">{matching ? "Matching…" : "Match sites"}</Button>}
+        </div>
+      )}
+      {count > 0 && view !== "overrides" && (
+        <label className="mc-check" style={{ fontSize: 12 }} title="For mods linked on both sites, also read the other copy's required dependencies. Uses extra CurseForge API calls, so it's off unless you turn it on.">
+          <input type="checkbox" checked={!!pack.crossCheckDeps} onChange={(e) => onCrossCheck(e.target.checked)} />
+          Double-check dependencies with each mod's other-site copy
+        </label>
+      )}
+      {count > 0 && view !== "overrides" && (
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <span className="muted" style={{ fontSize: 12 }}>{count - deps} added by you · {deps} dependenc{deps === 1 ? "y" : "ies"}</span>
+          <Button size="small" onClick={onSaveAsPayload} title="Save the mods you added (not their dependencies) as a reusable payload">Save as payload…</Button>
+        </div>
+      )}
+    </div>
+  );
+
+  const bar = count > 0 && view !== "overrides" && (
+    <div className={`pack-bar${view === "list" ? " pack-bar--sticky" : ""}`}>
+      <div className="pack-bar__row">
+      {view === "list" && pastTop && (
+        <button type="button" className={`pack-bar__chip${errs ? " pack-bar__chip--error" : warns ? " pack-bar__chip--warning" : ""}`} onClick={toChecks}
+          title={`${errs} error${errs === 1 ? "" : "s"}, ${warns} warning${warns === 1 ? "" : "s"}: back to the checks at the top`}>{chip} ↑</button>
+      )}
+      <input ref={filterRef} className="mc-input grow" type="search" value={filter} placeholder={`Find in this pack (${IS_MAC ? "⌘F" : "Ctrl+F"})`}
+        aria-label="Find in this pack: name, tag, note or category; #tag, @site and -word work too"
+        onChange={(e) => onFilter(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (filter) onFilter(""); else e.currentTarget.blur(); } }} />
+      <Tooltip name="Search tips" lines={SEARCH_HELP} placement="below">
+        <span className="sev-badge sev-badge--info" tabIndex={0} aria-label={`Search tips: ${SEARCH_HELP.join(" ")}`}>?</span>
+      </Tooltip>
+      {filtering && <span className="muted pack-bar__count" aria-live="polite">{view === "list" ? shown : Object.keys(pack.entries).filter(matches).length} of {count}</span>}
+      </div>
+      <div className="pack-bar__row">
+      <FilterMenu value={listView.filter} onChange={(f) => onListView({ ...listView, filter: f })} />
+      {view === "list" && (
+        <>
+          <Select aria-label="Sort the list" value={listView.sort} onChange={(e) => onListView({ ...listView, sort: e.target.value as ListSort })}>
+            {SORTS.map((s) => <option key={s.id} value={s.id}>Sort: {s.label}</option>)}
+          </Select>
+          <Select aria-label="Group by" value={by} onChange={(e) => onGrouping(e.target.value as Grouping)}>
+            {GROUPINGS.map((g) => <option key={g.id} value={g.id}>Group by {g.label}</option>)}
+          </Select>
+        </>
+      )}
+      </div>
+    </div>
+  );
+
+  const list = (
+    <div className="stack">
+      {count === 0 ? (
+        <div className="empty-state"><div><div className="pixel">This pack is empty</div><p>Drop a payload or a mod here, or search on the left and press + (or Enter). Dependencies come along automatically.</p></div></div>
+      ) : shown === 0 ? (
+        <div className="empty-state"><div><div className="pixel">Nothing matches</div><p>{filter ? <>No mod matches “{filter}”{activeFilters(listView.filter) ? " with the filters on" : ""}.</> : "No mod matches the filters."}</p>
+          <div className="row" style={{ justifyContent: "center" }}>
+            {filter && <Button size="small" onClick={() => onFilter("")}>Clear the search</Button>}
+            {activeFilters(listView.filter) > 0 && <Button size="small" onClick={() => onListView({ ...listView, filter: NO_FILTER })}>Clear the filters</Button>}
+          </div></div></div>
+      ) : groups.map(([g, list]) => (
+        <section key={g} className={isLibraryGroup(g) ? "group group--lib" : "group"}>
+          <h3 className="group__title">{groupTitle(g, by)} <span className="muted">({list.length})</span></h3>
+          <ul className="entry-list">
+            {list.map(([k, e]) => {
+              const iss = issuesByEntry.get(k) ?? [];
+              const w = worst(iss);
+              const parents = e.reason === "dependency" ? e.pulledInBy.filter((p) => p in pack.entries).map((p) => entryName(pack, p)) : [];
+              const file = analysis?.entries[k]?.file;
+              return (
+                <li key={k} className={`entry${selectedKey === k ? " entry--sel" : ""}${isLibrary(e) && by === "pulledInBy" ? " entry--lib" : ""}`}
+                  tabIndex={0} aria-selected={selectedKey === k} onClick={() => onSelect(k)} onFocus={() => onSelect(k)}>
+                  <ModIcon url={e.display.iconUrl} label={e.display.name} size={36} selected={selectedKey === k} error={w === "error"} />
+                  <div className="grow">
+                    <div className="hit__name">
+                      {e.display.name}
+                      {file?.pinned && <span className="pin-badge" title={`Pinned to ${file.versionNumber}`}>📌</span>}
+                    </div>
+                    <div className="hit__meta">
+                      {parents.length ? `pulled in by ${parents.join(", ")}` : e.display.categories.map(prettyCategory).join(", ") || "no category"}
+                      {file && ` · ${file.versionNumber}`}
+                      {e.tags.length > 0 && <span className="entry__tags"> · {e.tags.map((t) => `#${t}`).join(" ")}</span>}
+                    </div>
+                  </div>
+                  {w && w !== "info" && (
+                    <Tooltip name={`${iss.length} problem${iss.length > 1 ? "s" : ""}`} lines={iss.map((i) => i.message)} placement="below">
+                      <span className={`sev-badge sev-badge--${w}`} tabIndex={0} aria-label={`${w}: ${iss.map((i) => i.message).join(" ")}`}>{SEV_ICON[w]}</span>
+                    </Tooltip>
+                  )}
+                  <span className="badge-stack" title={e.ref.modrinthId && e.ref.curseforgeId != null ? "Linked on both sites; the bright badge is the one in use" : undefined}>
+                    <SourceBadge source={e.ref.preferred} />
+                    {e.ref.modrinthId && e.ref.curseforgeId != null && <span style={{ opacity: 0.45 }}><SourceBadge source={e.ref.preferred === "modrinth" ? "curseforge" : "modrinth"} /></span>}
+                  </span>
+                  <Button size="small" variant="danger" aria-label={`Remove ${e.display.name}`} onClick={(ev) => { ev.stopPropagation(); onRemove(k); }}>✕</Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+
+  const onDropList = (e: React.DragEvent) => { const d = dragged(e); endDrag(); if (!d) return; e.preventDefault(); if (d.kind === "payload") onDropPayload(d.id); else onDropHit(d.hit); };
   return (
     <Panel className="pane" title={`Pack · ${count} mod${count === 1 ? "" : "s"}`} actions={
       <Tabs label="View (G)" value={view} onChange={onView} tabs={[{ id: "list", label: "List" }, { id: "graph", label: "Graph" }, { id: "overrides", label: overrideAlerts ? `Overrides (${overrideAlerts})` : "Overrides" }]} />
     }>
-      <div className="pane__fixed stack">
-        <Checks pack={pack} analysis={analysis} analyzing={analyzing} onFix={onFix} onSelect={onSelect} onRecheck={onRecheck}
-          suggestions={analysis?.suggestions ?? []} onSuggest={onSuggest} onDismiss={onDismiss} adding={adding} onLiveScan={onLiveScan}
-          hiddenIssues={hiddenIssues} onDismissIssues={onDismissIssues} onRestoreIssues={onRestoreIssues} onFixMany={onFixMany}
-          onDismissSuggestions={onDismissSuggestions} onRestoreSuggestions={onRestoreSuggestions} />
-        {updates}
-        {notice}
-        {undo && <Notice title={undo.label}><Button size="small" onClick={undo.run}>Undo</Button></Notice>}
-        {count > 0 && view !== "overrides" && (
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <span className="muted" style={{ fontSize: 12 }}>
-              {sites.modrinth} from Modrinth · {sites.curseforge} from CurseForge
-              {sites.oneSite > 0 && <> · {sites.oneSite} linked on one site only</>}
-            </span>
-            {sites.oneSite > 0 && <Button size="small" onClick={onMatchAll} disabled={matching} title="Look for each mod's copy on the other site">{matching ? "Matching…" : "Match sites"}</Button>}
-          </div>
-        )}
-        {count > 0 && view !== "overrides" && (
-          <label className="mc-check" style={{ fontSize: 12 }} title="For mods linked on both sites, also read the other copy's required dependencies. Uses extra CurseForge API calls, so it's off unless you turn it on.">
-            <input type="checkbox" checked={!!pack.crossCheckDeps} onChange={(e) => onCrossCheck(e.target.checked)} />
-            Double-check dependencies with each mod's other-site copy
-          </label>
-        )}
-        {count > 0 && view !== "overrides" && (
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <span className="muted" style={{ fontSize: 12 }}>{count - deps} added by you · {deps} dependenc{deps === 1 ? "y" : "ies"}</span>
-            <Button size="small" onClick={onSaveAsPayload} title="Save the mods you added (not their dependencies) as a reusable payload">Save as payload…</Button>
-            <Select aria-label="Group by" value={by} onChange={(e) => onGrouping(e.target.value as Grouping)}>
-              {GROUPINGS.map((g) => <option key={g.id} value={g.id}>Group by {g.label}</option>)}
-            </Select>
-          </div>
-        )}
-        {count > 0 && view !== "overrides" && (
-          <div className="row pack-filter">
-            <input ref={filterRef} className="mc-input grow" type="search" value={filter} placeholder={`Find in this pack (${IS_MAC ? "⌘F" : "Ctrl+F"})`}
-              aria-label="Find in this pack: name, tag, note or category"
-              onChange={(e) => onFilter(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (filter) onFilter(""); else e.currentTarget.blur(); } }} />
-            {filter && <span className="muted" style={{ fontSize: 12 }} aria-live="polite">{shown} of {count}</span>}
-          </div>
-        )}
-      </div>
-      {view === "graph" ? graph : view === "overrides" ? overrides : <div className="pane__body stack"
-        onDragOver={acceptDrag}
-        onDrop={(e) => { const d = dragged(e); endDrag(); if (!d) return; e.preventDefault(); if (d.kind === "payload") onDropPayload(d.id); else onDropHit(d.hit); }}>
-        {count === 0 ? (
-          <div className="empty-state"><div><div className="pixel">This pack is empty</div><p>Drop a payload or a mod here, or search on the left and press + (or Enter). Dependencies come along automatically.</p></div></div>
-        ) : shown === 0 ? (
-          <div className="empty-state"><div><div className="pixel">Nothing matches “{filter}”</div><p>The filter looks at names, tags, notes and categories.</p><Button size="small" onClick={() => onFilter("")}>Clear the filter</Button></div></div>
-        ) : groups.map(([g, list]) => (
-          <section key={g} className={isLibraryGroup(g) ? "group group--lib" : "group"}>
-            <h3 className="group__title">{groupTitle(g, by)} <span className="muted">({list.length})</span></h3>
-            <ul className="entry-list">
-              {list.map(([k, e]) => {
-                const iss = issuesByEntry.get(k) ?? [];
-                const w = worst(iss);
-                const parents = e.reason === "dependency" ? e.pulledInBy.filter((p) => p in pack.entries).map((p) => entryName(pack, p)) : [];
-                const file = analysis?.entries[k]?.file;
-                return (
-                  <li key={k} className={`entry${selectedKey === k ? " entry--sel" : ""}${isLibrary(e) && by === "pulledInBy" ? " entry--lib" : ""}`}
-                    tabIndex={0} aria-selected={selectedKey === k} onClick={() => onSelect(k)} onFocus={() => onSelect(k)}>
-                    <ModIcon url={e.display.iconUrl} label={e.display.name} size={36} selected={selectedKey === k} error={w === "error"} />
-                    <div className="grow">
-                      <div className="hit__name">
-                        {e.display.name}
-                        {file?.pinned && <span className="pin-badge" title={`Pinned to ${file.versionNumber}`}>📌</span>}
-                      </div>
-                      <div className="hit__meta">
-                        {parents.length ? `pulled in by ${parents.join(", ")}` : e.display.categories.map(prettyCategory).join(", ") || "no category"}
-                        {file && ` · ${file.versionNumber}`}
-                      </div>
-                    </div>
-                    {w && w !== "info" && (
-                      <Tooltip name={`${iss.length} problem${iss.length > 1 ? "s" : ""}`} lines={iss.map((i) => i.message)} placement="below">
-                        <span className={`sev-badge sev-badge--${w}`} tabIndex={0} aria-label={`${w}: ${iss.map((i) => i.message).join(" ")}`}>{SEV_ICON[w]}</span>
-                      </Tooltip>
-                    )}
-                    <span className="badge-stack" title={e.ref.modrinthId && e.ref.curseforgeId != null ? "Linked on both sites; the bright badge is the one in use" : undefined}>
-                      <SourceBadge source={e.ref.preferred} />
-                      {e.ref.modrinthId && e.ref.curseforgeId != null && <span style={{ opacity: 0.45 }}><SourceBadge source={e.ref.preferred === "modrinth" ? "curseforge" : "modrinth"} /></span>}
-                    </span>
-                    <Button size="small" variant="danger" aria-label={`Remove ${e.display.name}`} onClick={(ev) => { ev.stopPropagation(); onRemove(k); }}>✕</Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>}
+      {view === "list" ? (
+        <div className="pane__scroll" ref={scroller} onScroll={onScroll} onDragOver={acceptDrag} onDrop={onDropList}>
+          {topArea}
+          {bar}
+          {list}
+        </div>
+      ) : (
+        <>
+          <div className="pane__fixed stack">{topArea}{bar}</div>
+          {view === "graph" ? graph : overrides}
+        </>
+      )}
     </Panel>
   );
 }

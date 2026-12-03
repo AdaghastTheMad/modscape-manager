@@ -69,7 +69,7 @@ export function SnapshotsDialog({ pack, onClose, onSnapshots, onRollback }: {
   return (
     <Modal title="Snapshots" width={720} onClose={onClose}>
       <div className="stack-lg">
-        <p className="muted" style={{ margin: 0 }}>A snapshot saves the whole pack (mods, pins, tags, notes, settings, templates) so you can compare against it or roll back. Snapshots are kept with the pack and in its planner file, never in exports.</p>
+        <p className="muted" style={{ margin: 0 }}>A snapshot saves the whole pack (mods, pins, tags, mod notes, settings, templates; not the pack's own notes, which rolling back never changes) so you can compare against it or roll back. Snapshots are kept with the pack and in its planner file, never in exports.</p>
         <form className="row" style={{ alignItems: "flex-end" }} onSubmit={(e) => { e.preventDefault(); onSnapshots([...snaps, take(name)]); setName(`Snapshot ${new Date().toLocaleDateString()} (${snaps.length + 2})`); }}>
           <div className="grow"><Input label="New snapshot" value={name} onChange={(e) => setName(e.target.value)} /></div>
           <Button type="submit" variant="primary" disabled={!name.trim()}>Take snapshot</Button>

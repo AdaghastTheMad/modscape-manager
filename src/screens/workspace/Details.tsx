@@ -6,7 +6,7 @@ import { fmtCompact, fmtDate, useDebounced } from "../../hooks";
 import { entryCatalogId, entryName, findHit, isLibrary, loaderLabel, prettyCategory, type Pack } from "../../model";
 import { fixLabel } from "./PackList";
 
-export type Selection = { kind: "hit"; hit: SearchHit } | { kind: "entry"; key: string } | null;
+export type Selection = { kind: "hit"; hit: SearchHit } | { kind: "entry"; key: string } | { kind: "notes" } | null;
 
 function DepList({ title, deps, pack, onSelect, onAdd, addLabel }: {
   title: string; deps: DepLink[]; pack: Pack; onSelect: (k: string) => void; onAdd?: (d: DepLink) => void; addLabel?: string;

@@ -60,7 +60,7 @@ Modscape Manager is a desktop app for *designing* modpacks. You search Modrinth 
 | 4 | **Import pack…** | Reads an `.mrpack` or CurseForge zip. Files are identified by hash and kept pinned to the versions the pack used; config files can be saved as an override template in one click. |
 | 5 | **Import Prism instance…** | Reads a Prism Launcher instance folder (mods, resource packs, shaders, datapacks). It only reads; the instance is never changed. |
 | 6 | **New pack** | Name, Minecraft version (any version the sites list), loader and loader version. |
-| 7 | **A pack** | Open it, save it as a planner file, or delete it. |
+| 7 | **A pack** | Open it, save it as a planner file, or delete it. Its description, if it has one, shows under its name. |
 
 ## The workspace
 
@@ -75,12 +75,35 @@ Three panes: **Browse** on the left, **the pack** in the middle (as a list, a gr
 | 3 | **Search / Payloads** | Switch the left pane to your payloads to drop a whole bundle in. |
 | 4 | **Checks** | Re-run on every change. Errors, then warnings, then notes, each with a fix when there is one. Optional dependencies show up as suggestions you can tick and add. Tick several rows (Shift+click for a range) to fix or dismiss them together; see [Working through many checks at once](#working-through-many-checks-at-once). |
 | 5 | **List · Graph · Overrides** | Three views of the same pack. `G` flips between list and graph. |
-| 6 | **Groups** | Group by category, by your first tag, or by *pulled in by*. Resource packs, shaders and datapacks always get their own groups; libraries sit dimmed at the bottom. **Find in this pack** (⌘F / Ctrl+F) narrows the list by name, tag, note or category, and dims everything else in the graph; Esc clears it. |
+| 6 | **Groups** | Group by category, by your first tag, by *pulled in by*, by the site in use, by how many sites a mod is linked on, or not at all (one list). Resource packs, shaders and datapacks get their own groups in the first three; libraries sit dimmed at the bottom. **Find in this pack** (⌘F / Ctrl+F) narrows the list, and dims everything else in the graph; Esc clears it. See [Finding mods in a pack](#finding-mods-in-a-pack). |
 | 7 | **Details** | Everything about one mod: its file (pin a version or let it float to the newest), what it requires and what requires it, tags and notes, and its copies on each site. If matching misses an obvious copy, **Search CurseForge yourself…** links it by hand; the app remembers the link for every pack. |
 | 8 | **Undo / Redo** | Every change is undoable (⌘Z / ⇧⌘Z); the button says what it will undo. |
 | 9 | **Snapshots…** | Named saves of the whole pack you can compare and roll back to. |
 | 10 | **Export…** | `.mrpack`, CurseForge zip, packwiz, Markdown or CSV, with a pre-flight check first. |
 | 11 | **Preferred site** | For mods on both sites: prefer Modrinth, prefer CurseForge, or choose per mod. Next to it, *Builds* picks newest-release-first (default) or simply the newest build. |
+
+### Finding mods in a pack
+
+The bar above the mod list stays at the top while you scroll, so the whole pane scrolls as one: the checks scroll away, and the list's end is the pane's end. Once the checks are out of view, the bar shows how many errors and warnings there are; click it to go back to them.
+
+**Find in this pack** matches words against names, tags, notes and categories. It also understands:
+
+| Write | To find |
+|---|---|
+| `#worldgen` | mods with a tag containing "worldgen" |
+| `@modrinth` or `@mr`, `@curseforge` or `@cf` | mods using that site |
+| `@both`, `@one` | mods linked on both sites, or on one only |
+| `-word`, `-#tag`, `-@cf` | everything except those |
+
+Terms combine: `#worldgen -@cf biome` finds mods tagged worldgen, not from CurseForge, that mention "biome".
+
+**Filter** narrows the list by site in use, sites linked, why a mod is in the pack (added by you, a dependency, from a payload), type, and a few flags: has errors or warnings, pinned to a file, has notes, has tags or none, libraries only or none. **Sort** orders each group by name (A–Z or Z–A), when it was added, downloads, when it was last updated on its site, its newest file, or how many mods depend on it. Each pack remembers its Filter and Sort on this computer. The graph dims the mods the search and Filter leave out.
+
+### Pack details and notes
+
+Click the pack's name above the workspace to rename it or give it a description; the description shows on the Packs screen. Both are part of undo and snapshots, like other pack settings.
+
+**Notes** opens the pack's own notes in the right-hand pane, for anything about the pack and its builds. They save as you type and have their own **Undo** and **Redo** (⌘Z / Ctrl+Z while typing in them). The pack's undo, snapshots and rolling back never change them. Selecting a mod or a search result closes the notes; **Notes** opens them again.
 
 > [!NOTE]
 > **Duplicate to version…** copies the pack to another Minecraft version or loader and reports what has a build there, what doesn't, and which dependencies changed. Dropped dependencies can be kept on purpose.

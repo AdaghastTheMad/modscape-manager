@@ -62,6 +62,10 @@ export interface Pack {
   appliedTemplates: AppliedTemplate[];
   snapshots: unknown[];
   dismissedSuggestions: string[];
+  /** Shown on the Packs screen (M22). Part of snapshots and undo, like the name. */
+  description?: string;
+  /** The pack's own notes (M22): kept out of snapshots and the pack's undo history; they have their own. */
+  packNotes?: string;
   /** Checks (issue ids) the user dismissed; hidden in the workspace, never in the export pre-flight. */
   dismissedIssues?: string[];
   /** Also check CurseForge copies' required deps (extra API calls; off by default). */
@@ -71,7 +75,7 @@ export interface Pack {
   [extra: string]: unknown;
 }
 
-export interface PackSummary { id: string; name: string; mcVersion: string; loader: Loader; entryCount: number; updatedAt: string; icon?: string | null }
+export interface PackSummary { id: string; name: string; mcVersion: string; loader: Loader; entryCount: number; updatedAt: string; icon?: string | null; description?: string | null }
 
 export const LOADERS: { id: Loader; label: string }[] = [
   { id: "neoforge", label: "NeoForge" }, { id: "fabric", label: "Fabric" }, { id: "forge", label: "Forge" }, { id: "quilt", label: "Quilt" },

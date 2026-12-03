@@ -22,6 +22,8 @@ pub struct PackSummary {
     pub entry_count: u32,
     pub updated_at: String,
     pub icon: Option<String>,
+    /// The pack's own description (M22), shown on the Packs screen.
+    pub description: Option<String>,
 }
 
 pub struct CacheHit {
@@ -163,7 +165,7 @@ impl Db {
     pub fn list_packs(&self) -> AppResult<Vec<PackSummary>> {
         let rows = self.with(|c| {
             let mut st = c.prepare(
-                "SELECT id, name, mc_version, loader, entry_count, updated_at, json_extract(json, '$.icon')
+                "SELECT id, name, mc_version, loader, entry_count, updated_at, json_extract(json, '$.icon'), json_extract(json, '$.description')
                  FROM packs ORDER BY updated_at DESC",
             )?;
             let rows = st
@@ -176,6 +178,7 @@ impl Db {
                         entry_count: r.get::<_, i64>(4)? as u32,
                         updated_at: r.get(5)?,
                         icon: r.get(6)?,
+                        description: r.get(7)?,
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>()?;

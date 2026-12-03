@@ -8,6 +8,9 @@ import { ModIcon, SourceBadge } from "../components/kit";
 import { Browse } from "./workspace/Browse";
 import { Details, type Selection } from "./workspace/Details";
 import { PackList } from "./workspace/PackList";
+import { PackNotes } from "./workspace/PackNotes";
+import { PackDetailsDialog } from "./workspace/PackDetailsDialog";
+import { activeFilters, factsOf, loadListView, makeMatcher, saveListView, type ListView } from "../packview";
 import { ExportDialog } from "./workspace/ExportDialog";
 import { DuplicateDialog } from "./workspace/DuplicateDialog";
 import { PayloadDialog, type PayloadApply } from "./workspace/PayloadDialog";
@@ -64,6 +67,10 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
   const searchRef = useRef<HTMLInputElement | null>(null);
   // Pack filter: narrows the list, dims the rest in the graph. Per pack, not saved.
   const [packFilter, setPackFilter] = useState("");
+  // Filter menu + Sort, remembered per pack on this computer (M22).
+  const [listView, setListViewState] = useState<ListView>(() => loadListView(packId));
+  const setListView = useCallback((v: ListView) => { setListViewState(v); saveListView(packId, v); }, [packId]);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const filterRef = useRef<HTMLInputElement | null>(null);
   const dirty = useRef(false);
   const latest = useRef<Pack | null>(null);
@@ -591,6 +598,12 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
   }, [selection, remove, orphanPrompt, step, flush, view]);
 
   if (error && !pack) return <ErrorNotice error={error} />;
+  const facts = useMemo(() => factsOf(shown), [shown]);
+  const matches = useMemo(() => (pack ? makeMatcher(pack, packFilter, listView.filter, facts) : () => true), [pack, packFilter, listView.filter, facts]);
+  const filtering = !!packFilter.trim() || activeFilters(listView.filter) > 0;
+  // The pack's own notes: saved, but never an undo step (they have their own undo).
+  const setPackNotes = useCallback((t: string) => update((p) => ({ ...p, packNotes: t || undefined }), { history: false }), [update]);
+
   if (!pack) return <p className="muted">Opening pack…</p>;
 
   const noticeEl = notice && (
@@ -610,7 +623,9 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
     <div className="workspace-wrap">
       <div className="workspace-bar">
         <Button size="small" onClick={async () => { await flush(); onClose(); }}>← Packs</Button>
-        <h2 style={{ margin: 0 }}>{pack.name}</h2>
+        <h2 style={{ margin: 0 }}>
+          <button type="button" className="pack-title" onClick={() => setDetailsOpen(true)} title="Rename the pack or change its description">{pack.name}</button>
+        </h2>
         <span className="muted">Minecraft {pack.mcVersion} · {loaderLabel(pack.loader)} {pack.loaderVersion}</span>
         <span className="grow" />
         <Select aria-label="Preferred site" title="Which site's copy is used for mods available on both"
@@ -627,11 +642,19 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
         <span className={saveState === "error" ? "err" : "muted"} style={{ fontSize: 12 }} aria-live="polite">
           {saveState === "saved" ? "All changes saved" : saveState === "pending" ? "Saving…" : "Save failed"}
         </span>
+        <span className="bar-group">
         <Button size="small" disabled={!undoLabel} onClick={() => step("undo")} title={undoLabel ? `Undo ${undoLabel} (${MOD}Z)` : "Nothing to undo"} aria-label={undoLabel ? `Undo ${undoLabel}` : "Undo"}>↶ Undo</Button>
         <Button size="small" disabled={!redoLabel} onClick={() => step("redo")} title={redoLabel ? `Redo ${redoLabel} (${REDO_KEYS})` : "Nothing to redo"} aria-label={redoLabel ? `Redo ${redoLabel}` : "Redo"}>↷ Redo</Button>
+        </span>
+        <span className="bar-group">
+        <Button size="small" variant={selection?.kind === "notes" ? "primary" : "default"} aria-pressed={selection?.kind === "notes"}
+          onClick={() => setSelection(selection?.kind === "notes" ? null : { kind: "notes" })} title="Notes on this pack, in the right-hand pane (saved as you type)">
+          Notes{pack.packNotes?.trim() ? " •" : ""}
+        </Button>
         <Button size="small" onClick={() => setSnapshotsOpen(true)} title={`Named snapshots: compare and roll back (${IS_MAC ? "⇧⌘S" : "Ctrl+Shift+S"})`}>Snapshots…</Button>
         <Button size="small" onClick={async () => { await flush(); setDuplicating(true); }} title="Copy this pack to another Minecraft version or loader">Duplicate to version…</Button>
         <Button size="small" variant="primary" onClick={async () => { await flush(); setExporting(true); }}>Export…</Button>
+        </span>
       </div>
       {error && <div className="row"><div className="grow"><ErrorNotice error={error} /></div><Button size="small" onClick={() => setError(null)}>Dismiss</Button></div>}
       <Split id={view === "graph" ? "workspace-graph" : "workspace"}
@@ -669,9 +692,10 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
           overrideAlerts={(overview?.updates.length ?? 0) + (overview?.missing.length ?? 0)}
           onLiveScan={async () => { await flush(); setScanOpen(true); }}
           filter={packFilter} onFilter={setPackFilter} filterRef={filterRef}
+          matches={matches} filtering={filtering} listView={listView} onListView={setListView}
           view={view} onView={setView} grouping={listGrouping} onGrouping={setGrouping("list")}
           graph={view === "graph" && (
-            <Suspense fallback={<p className="muted">Loading graph…</p>}><Graph pack={pack} analysis={shown} filter={packFilter} selectedKey={selection?.kind === "entry" ? selection.key : undefined}
+            <Suspense fallback={<p className="muted">Loading graph…</p>}><Graph pack={pack} analysis={shown} matches={matches} filtering={filtering} selectedKey={selection?.kind === "entry" ? selection.key : undefined}
               grouping={graphGrouping} onGrouping={setGrouping("graph")} onBulkVersions={bulkVersions} onBulkTag={bulkTag}
               onSelect={(k) => setSelection(k ? { kind: "entry", key: k } : null)} onOpen={(k) => setSelection({ kind: "entry", key: k })}
               onRemove={remove} onTogglePin={togglePin} onTag={(k) => { setSelection({ kind: "entry", key: k }); setTagFocus((n) => n + 1); }}
@@ -679,13 +703,19 @@ export function Workspace({ packId, onClose, onOpen }: { packId: string; onClose
               onDropPayload={(id) => setPayloadDialog({ id })}
               onSaveAsPayload={(keys) => { setSavePayloadName("New payload"); setSavePayloadKeys(keys); }} /></Suspense>
           )} />
-        <Details pack={pack} analysis={shown} selection={selection} onAdd={addHit} onAddProject={(id, pv, forKey) => addProject(id, pv, undefined, forKey)}
+        {selection?.kind === "notes" ? (
+          <PackNotes key={pack.id} value={pack.packNotes ?? ""} onChange={setPackNotes} onClose={() => setSelection(null)} saveState={saveState} />
+        ) : <Details pack={pack} analysis={shown} selection={selection} onAdd={addHit} onAddProject={(id, pv, forKey) => addProject(id, pv, undefined, forKey)}
           onUseSource={useSource} onLink={link} onUnlink={unlink} tagFocus={tagFocus}
           onTags={(k, tags) => update((p) => (p.entries[k] ? { ...p, entries: { ...p.entries, [k]: { ...p.entries[k], tags } } } : p))}
           onNotes={(k, notes) => update((p) => (p.entries[k] ? { ...p, entries: { ...p.entries, [k]: { ...p.entries[k], notes: notes || undefined } } } : p))}
           onRemove={remove} onPin={pin} onFix={applyFix} onSelect={(k) => setSelection({ kind: "entry", key: k })}
-          onToggleLibrary={(k, v) => update((p) => ({ ...p, entries: { ...p.entries, [k]: { ...p.entries[k], libraryOverride: v } } }))} />
+          onToggleLibrary={(k, v) => update((p) => ({ ...p, entries: { ...p.entries, [k]: { ...p.entries[k], libraryOverride: v } } }))} />}
       </Split>
+      {detailsOpen && (
+        <PackDetailsDialog pack={pack} onClose={() => setDetailsOpen(false)}
+          onSave={(name, description) => update((p) => ({ ...p, name, description: description || undefined }), { label: "edit the pack's details" })} />
+      )}
       {scanOpen && <LiveScanDialog pack={pack} onClose={() => setScanOpen(false)} onFix={applyFix} onSelect={(k) => setSelection({ kind: "entry", key: k })} />}
       {snapshotsOpen && (
         <SnapshotsDialog pack={pack} onClose={() => setSnapshotsOpen(false)}

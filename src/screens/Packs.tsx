@@ -62,6 +62,7 @@ export function Packs({ onOpen }: { onOpen: (id: string) => void }) {
                   <button type="button" className="pack-row__main" onClick={() => onOpen(p.id)}>
                     <span className="result__name">{p.name}</span>
                     <span className="muted">Minecraft {p.mcVersion} · {loaderLabel(p.loader)} · {p.entryCount} mod{p.entryCount === 1 ? "" : "s"} · edited {new Date(p.updatedAt).toLocaleString()}</span>
+                    {p.description?.trim() && <span className="pack-row__desc">{p.description}</span>}
                   </button>
                   <div className="row">
                     <Button size="small" variant="primary" onClick={() => onOpen(p.id)}>Open</Button>

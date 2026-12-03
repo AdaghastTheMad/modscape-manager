@@ -8,9 +8,19 @@ What's done, what's broken, and what's next, in plain language. Claude Code upda
 - **Done:** all 14 milestones of version 0.1, version 0.2 (M15–M19), M20 (0.2.1) and M21 (0.2.2): three "Prism (mixed)" exports, the Blocked mod inclusions setting, clearing downloaded files on their own, and CurseForge downloads working again in Live Scan.
 - **Not tested yet:** the Linux .AppImage on a Linux desktop; the Windows installer beyond GitHub's test machine and the friend's PC. AdaghastTheMad plans to test both soon.
 - **Later:** text-only scaling (deferred from M16).
-- **Next step:** install the 0.2.2 `.AppImage` on the Linux desktop and open the app once.
+- **Built, waiting for AdaghastTheMad's review:** M22 (finding mods in a pack, Filter and Sort, one-scroll list, Linux scrollbars, pack details and notes). On `master`, not in a release yet.
+- **Next step:** open a pack, type `#` plus one of your tags into "Find in this pack", then try the Filter menu.
 
 ## Log
+
+### 2026-12-03 (M22, short day)
+- AdaghastTheMad called today a short day; this is the light work from that list. The rest is planned for Saturday.
+- **Finding mods in a pack:** the search box understands `#tag`, `@modrinth` / `@curseforge` (or `@mr` / `@cf`), `@both` / `@one`, and `-` to leave things out. New **Filter** menu (site in use, sites linked, why it's in the pack, type, and flags like "has errors or warnings", "pinned", "has notes") and **Sort** (name, recently added, downloads, last updated, newest file, most dependents), remembered per pack. Group by now also offers site in use, sites linked, or one list.
+- **Scrolling:** the list view of the centre pane scrolls as one; the search bar stays at the top, and once the checks have scrolled away it shows the error and warning count, which jumps back to them.
+- **Linux:** scrollbars now take their own space instead of floating over buttons. Not seen on Linux yet.
+- **Pack details:** click the pack's name to rename it or add a description, shown on the Packs screen. **Notes** opens notes for the whole pack in the right-hand pane: saved as you type, with their own undo and redo; snapshots, rolling back and the pack's undo leave them alone.
+- Tested in the browser against the real core with the 150-mod pack: every search form, the filters, sorts and groupings, remembering per pack, the sticky bar and chip, notes with undo, rename, snapshot rollback keeping notes, the graph dimming, and a 960-pixel window. 109 Rust tests pass. Not tried in the desktop app, and not on Linux.
+- Next: AdaghastTheMad reviews M22.
 
 ### 2026-12-02 (release 0.2.2)
 - Version 0.2.2 released on GitHub with all four installers: macOS .dmg (built here, signature checked), Windows .exe, Linux .deb and .AppImage (built and checked by GitHub). It contains M21 (the Prism (mixed) exports and the blocked-mods list), the blocked-mods hotfix and the Clear downloaded files button.

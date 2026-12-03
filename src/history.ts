@@ -13,7 +13,9 @@ export interface Snapshot {
 }
 
 export function stateOf(p: Pack): PackState {
-  return { ...p, snapshots: [] };
+  // Pack notes live outside the history: snapshots don't hold them, rollbacks never change them.
+  const { packNotes: _notes, ...rest } = p;
+  return { ...rest, snapshots: [] };
 }
 
 /** Snapshots stored on the pack (older or foreign items are skipped). */
@@ -35,7 +37,7 @@ export function restore(target: PackState, current: Pack): Pack {
     const now = current.entries[k];
     entries[k] = now ? { ...e, graphPos: now.graphPos } : e;
   }
-  return { ...target, id: current.id, entries, snapshots: current.snapshots, updatedAt: current.updatedAt };
+  return { ...target, id: current.id, entries, snapshots: current.snapshots, packNotes: current.packNotes, updatedAt: current.updatedAt };
 }
 
 // ---------------------------------------------------------------- compare
@@ -57,6 +59,7 @@ export function diffPacks(from: PackState, to: PackState): PackDiff {
     if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) settings.push(`${label}: ${fmt(a)} → ${fmt(b)}`);
   };
   s("Name", from.name, to.name);
+  s("Description", from.description?.trim() || undefined, to.description?.trim() || undefined);
   s("Minecraft", from.mcVersion, to.mcVersion);
   s("Loader", from.loader, to.loader, (v) => loaderLabel(v as Pack["loader"]));
   s("Loader version", from.loaderVersion, to.loaderVersion);

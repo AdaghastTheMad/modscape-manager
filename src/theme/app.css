@@ -57,7 +57,7 @@
 .checks--warning { border-left: 4px solid var(--gold); }
 .checks--ok { border-left: 4px solid var(--emerald); }
 .checks__head { flex-wrap: wrap; row-gap: 4px; }
-.checks__actions { flex-wrap: nowrap; gap: 6px; margin-left: auto; }
+.checks__actions { flex-wrap: wrap; gap: 6px; margin-left: auto; justify-content: flex-end; }
 .checks__toggle { all: unset; cursor: pointer; font-size: 13px; }
 .checks__toggle:focus-visible { outline: 2px solid var(--diamond); outline-offset: 2px; }
 .checks--error .checks__toggle .pixel { color: var(--redstone); }
@@ -241,3 +241,39 @@ body.split-dragging .split-handle::after { background: var(--tooltip-purple); }
 .export-subtabs { padding: 6px 0 0 12px; }
 .mc-modal .mc-tabs--under .mc-tab { white-space: nowrap; }
 .ok-text { color: var(--emerald); }
+
+/* ---------- M22: pack list (one scroll, sticky bar, Filter menu), pack notes, Linux scrollbars ---------- */
+.pane__scroll { flex: 1; min-height: 0; overflow: auto; padding-right: 6px; scrollbar-gutter: stable; display: flex; flex-direction: column; gap: var(--space-2); }
+.pack-bar { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
+.pack-bar__row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pack-bar__row .mc-select { flex: 1 1 0; min-width: 0; }
+.pack-bar .mc-input { min-width: 140px; }
+.pack-bar .mc-select { min-height: 28px; font-size: 12px; text-overflow: ellipsis; }
+.pack-bar--sticky { position: sticky; top: 0; z-index: 5; background: var(--inventory-dark); border-bottom: 2px solid #000; box-shadow: 0 4px 6px -4px rgba(0, 0, 0, 0.6); }
+.pack-bar__count { font-size: 12px; white-space: nowrap; }
+.pack-bar__chip { all: unset; cursor: pointer; font-family: var(--font-pixel); font-size: 12px; padding: 3px 8px; border: 2px solid #000; background: #1c1c22; color: var(--emerald); white-space: nowrap; }
+.pack-bar__chip--warning { color: var(--gold); }
+.pack-bar__chip--error { color: var(--redstone); }
+.pack-bar__chip:focus-visible { outline: 2px solid var(--diamond); outline-offset: 2px; }
+.filter-menu { position: static; }
+.pack-bar:not(.pack-bar--sticky) { position: relative; }
+.filter-menu__panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: min(300px, 100%); box-sizing: border-box; padding: 10px; gap: 8px;
+  background: var(--inventory-dark); border: 2px solid #000; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6); }
+.filter-menu__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.filter-menu__row .mc-select { min-height: 26px; font-size: 12px; max-width: 160px; }
+.filter-menu__flags { display: flex; flex-direction: column; gap: 4px; font-size: 13px; border-top: 1px solid #000; padding-top: 6px; }
+.entry__tags { color: var(--diamond); }
+.pack-title { all: unset; cursor: pointer; border-bottom: 1px dashed transparent; }
+.pack-title:hover { border-bottom-color: var(--text-dim); }
+.pack-title:focus-visible { outline: 2px solid var(--diamond); outline-offset: 2px; }
+.pack-row__desc { font-size: 12px; color: var(--text); opacity: 0.85; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pack-notes__text { flex: 1; min-height: 200px; resize: none; font-family: var(--font-body); line-height: 1.5; }
+
+/* Linux only: classic scrollbars with their own space (overlay scrollbars covered the buttons at the right edge). */
+.os-linux .pane__body, .os-linux .app-main { scrollbar-gutter: stable; }
+.os-linux ::-webkit-scrollbar { width: 12px; height: 12px; }
+.os-linux ::-webkit-scrollbar-track { background: #15151a; }
+.os-linux ::-webkit-scrollbar-thumb { background: #3c3c48; border: 3px solid #15151a; border-radius: 6px; }
+.os-linux ::-webkit-scrollbar-thumb:hover { background: #55556a; }
+.os-linux ::-webkit-scrollbar-corner { background: #15151a; }
+.bar-group { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: nowrap; }

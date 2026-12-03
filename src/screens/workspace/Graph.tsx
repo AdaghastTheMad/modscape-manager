@@ -6,7 +6,7 @@ import type { Analysis, SearchHit } from "../../api";
 import { Button, Select } from "../../components/kit";
 import { colourKey, GROUPINGS, groupKey, groupRank, groupTitle, type Grouping } from "../../grouping";
 import { loadIconUrl } from "../../hooks";
-import { entryMatches, isLibrary, type Pack } from "../../model";
+import { isLibrary, type Pack } from "../../model";
 
 cytoscape.use(fcose);
 
@@ -38,10 +38,11 @@ interface Menu { key: string; x: number; y: number }
 
 export type BulkVersionAction = "pin" | "float";
 
-export function Graph({ pack, analysis, filter = "", selectedKey, grouping, onGrouping, onSelect, onOpen, onRemove, onTogglePin, onTag, onPositions, onDropHit, onBulkVersions, onBulkTag, onDropPayload, onSaveAsPayload }: {
+export function Graph({ pack, analysis, matches, filtering = false, selectedKey, grouping, onGrouping, onSelect, onOpen, onRemove, onTogglePin, onTag, onPositions, onDropHit, onBulkVersions, onBulkTag, onDropPayload, onSaveAsPayload }: {
   pack: Pack; analysis: Analysis | null; selectedKey?: string;
-  /** The pack filter: mods that don't match are dimmed. */
-  filter?: string;
+  /** Search + Filter menu: mods that don't match are dimmed (only while `filtering`). */
+  matches?: (key: string) => boolean;
+  filtering?: boolean;
   grouping: Grouping; onGrouping: (g: Grouping) => void;
   onSelect: (k: string | null) => void; onOpen: (k: string) => void; onRemove: (k: string) => void;
   /** Pin/float the mod's file version. */
@@ -336,12 +337,12 @@ export function Graph({ pack, analysis, filter = "", selectedKey, grouping, onGr
     if (!cy) return;
     cy.batch(() => {
       cy.elements().removeClass("nomatch");
-      if (!filter.trim()) return;
-      const out = cy.nodes("node.mod").filter((n) => { const e = pack.entries[n.id()]; return !e || !entryMatches(e, filter); });
+      if (!filtering || !matches) return;
+      const out = cy.nodes("node.mod").filter((n) => !matches(n.id()));
       out.addClass("nomatch");
       out.connectedEdges().addClass("nomatch");
     });
-  }, [filter, elements, pack]);
+  }, [matches, filtering, elements, pack]);
 
   // ---- selection from outside (list, details) + chain highlight for a single mod
   useEffect(() => {
